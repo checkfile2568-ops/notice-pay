@@ -1,6 +1,6 @@
 {
   "version": "0.7.51",
-  "release_state": "RELEASE_CANDIDATE_VALIDATED",
+  "release_state": "DEPLOYED_VERIFIED",
   "source_basis": "Apps Script deployment 49 / API 0.7.48 / schema 0.7.45 and frontend 0.7.50",
   "backend_changed": "API version, one read-only route, new Workbench module; protected deployed engines unchanged",
   "web": {
@@ -15,8 +15,7 @@
     "sw.js": "0b68d9d1565794eeec91faac1644c8fabb098b54094439fe3fc31ae14c9738f5",
     "tools/party-cleaner/notice-pay-party-cleaner-offline.html": "df97f2e8f1f7b8f801ae66016a6a75efb0992fe0dfe5d297bd3c3e01d0ce046d",
     "workbench-ui.js": "dcc69ed2198dd543dac67ba6293e96ca86d66a1b29dbda1b0bf8e4f7ed74f787",
-    "workbench.css": "d02aca4934ab4d0c482429493ba266d595054a299869b51cb796c9c4c4674cd8",
-    "tools/party-cleaner/README.md": "7e095df60c0913400afae470b11338aa1f37323ad80c6d31ea516b8ca003e2b8"
+    "workbench.css": "d02aca4934ab4d0c482429493ba266d595054a299869b51cb796c9c4c4674cd8"
   },
   "backend": {
     "Auth.js": "5a1dc824f88c18ee4c474154b882c2875ee8f989a4385014d12a3e02f78580b0",
@@ -50,6 +49,22 @@
     "regression_suites": "56/56",
     "browser_suites": "7/7",
     "apps_script_staging": "PASS; saved splits matched; copied financial tables unchanged",
-    "deployed_financial_modules": "18 protected modules unchanged except exact version/read-only route adapters"
+    "deployed_financial_modules": "18 protected modules unchanged except exact version/read-only route adapters",
+    "served_runtime_assets": "12/12 SHA256 matched",
+    "post_release_database": "All 22 sheets values/formulas unchanged"
+  },
+  "source_documents": {
+    "tools/party-cleaner/README.md": {
+      "sha256": "7e095df60c0913400afae470b11338aa1f37323ad80c6d31ea516b8ca003e2b8",
+      "served_as": "Jekyll-generated HTML; source hash is verified in GitHub, not against rendered HTML"
+    }
+  },
+  "deployment": {
+    "backend_version": 50,
+    "api": "0.7.51",
+    "ui": "0.7.51",
+    "schema": "0.7.45",
+    "public_release_commit": "7adc25e7adfb2afacfb48ea5ab194439c7ffeb32",
+    "pages_run": 46780641602
   }
 }
