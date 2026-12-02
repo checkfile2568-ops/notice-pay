@@ -1,52 +1,55 @@
 {
-  "version": "0.7.50",
-  "source_commit": "(ยังไม่บันทึกใน repo ส่วนตัว · หน้าเว็บอย่างเดียว)",
-  "previous_public_commit": "ef07e3b9d08116b6c99cfc9ecde4201bdb0bf1e8",
-  "backend_source": "private authoritative repository; provide --source-root",
+  "version": "0.7.51",
+  "release_state": "RELEASE_CANDIDATE_VALIDATED",
+  "source_basis": "Apps Script deployment 49 / API 0.7.48 / schema 0.7.45 and frontend 0.7.50",
+  "backend_changed": "API version, one read-only route, new Workbench module; protected deployed engines unchanged",
   "web": {
-    "app.js": "1c432aac000338681f93fbc14b67268d7cfcc5c0f392ef49e9dc624b8683ba94",
     "app.css": "1fae2d4925b2111d49b1d93ee9395f3ad2060960ae9f6ac8956f1649a830cda2",
-    "index.html": "4c44fede1bdeb0d83b735f087f02bbcb3f6c067cf4e0c1aba9fc9af65128f22e",
-    "config.js": "cbe22dcde163b31fb56879ec32e7818dc6574db2f0775bb1313c574f86286ab7",
-    "import-formats.js": "edc2fa8ec26b6b713bf654b513b2594cebed944d530133bc83bcb286259e87d1",
-    "sw.js": "28b253ca418d7b30f743dda3eb7fbf1ce119f906d178803ca731a9958919757e",
-    "report-export.js": "61b2798aecfaa4ca79e35e0b26534b3d06b2a85316237770052463b302165c25",
+    "app.js": "a8f22239026a28f28f226dbe3503d67114e40803f77690b51811f5f306fe45c2",
+    "apple-touch-icon.png": "818d23c0d470f3dbe9b541da7c945698d84aa02190ef28fa6a1e74390d405648",
+    "config.js": "6fd5856e2a66777202e4f23761e5b09b5bcc773431b9c13ecf98c4a9d1d84dbf",
     "court-seal.webp": "59d21721f76a54602935f30a56e7dcaca367e3e4ab39e8c6c6160a9bc2e58857",
-    "tools/party-cleaner/notice-pay-party-cleaner-offline.html": "2e7a99304f08f75efc767ef3d8bdc5b0941c69d98e95583ce7e92de5331a6d56"
+    "import-formats.js": "edc2fa8ec26b6b713bf654b513b2594cebed944d530133bc83bcb286259e87d1",
+    "index.html": "91d304e64b2e5c7eec7c4373040dcdb2bf961c161be856dd44ea98a3850878cb",
+    "report-export.js": "61b2798aecfaa4ca79e35e0b26534b3d06b2a85316237770052463b302165c25",
+    "sw.js": "0b68d9d1565794eeec91faac1644c8fabb098b54094439fe3fc31ae14c9738f5",
+    "tools/party-cleaner/notice-pay-party-cleaner-offline.html": "df97f2e8f1f7b8f801ae66016a6a75efb0992fe0dfe5d297bd3c3e01d0ce046d",
+    "workbench-ui.js": "dcc69ed2198dd543dac67ba6293e96ca86d66a1b29dbda1b0bf8e4f7ed74f787",
+    "workbench.css": "d02aca4934ab4d0c482429493ba266d595054a299869b51cb796c9c4c4674cd8",
+    "tools/party-cleaner/README.md": "7e095df60c0913400afae470b11338aa1f37323ad80c6d31ea516b8ca003e2b8"
   },
   "backend": {
     "Auth.js": "5a1dc824f88c18ee4c474154b882c2875ee8f989a4385014d12a3e02f78580b0",
     "Calc.js": "2a292279ab8b9f558dd5f4f0ba06963875d4bb72acbd50fe25b26674287ba8d4",
-    "Code.js": "a0830734224d667d31071e80d976022b907a7f0af3a373ec92e0966cae66e4f3",
-    "Config.js": "dda75d28920afdfc5e07d85aa1e8e956880db141edb8729e95c9bd24a114437d",
+    "Code.js": "caf6d1aec9611bc0307e8dc36af7624e5b379bc3bfd185d44c2a846afc898087",
+    "Config.js": "5e6417a6f96b28dd5aae2c9de896304556fa08ac1960739dcdf315c2782cc257",
     "Core.js": "5dfdf2303676b5a15bbb54ebad14641357de4653b9db489a67d3f31c3bca443a",
     "Dashboard.js": "a0765ad3a95fe4dec50128cd613b357d8a5731bf87b2722f0db79ac0d46bbd21",
     "Db.js": "92764c3b5d35bb54ed60640c4654ef8c74732cc746b4994e250059a84172ed9e",
     "FreeTextMigration.js": "1a3c2f690f9368dd335ca3a6a485fa0b383c531190af7b8980b0358f442b01dc",
-    "Import.js": "6b24ea5b22cb8667e7c2d54c4f87ee50801899876d07e57fc1ae643bd53c21dc",
+    "Import.js": "f8c7153693a4b15786d950f75c2e353668794a6689d0e45d316ca2dc11ef07cc",
     "ImportFormats.js": "edc2fa8ec26b6b713bf654b513b2594cebed944d530133bc83bcb286259e87d1",
     "Ledger.js": "afd77b16f466b8ace91e314a98d0478d066246ba01eaf2768a58ddddff75c0bf",
-    "Matching.js": "bbace9ab96a96c7e997174e8a30ff3a5962a9f5a119884e96d293da3963ad0d1",
+    "Matching.js": "010d6197a4a0ff75971d2276c93383d418a46e0193c72d3f81e03252cf445c3c",
     "Operations.js": "e48d2c31411903179c3fd26ba52324af225eb22fd1e11371a61bbb59cd80b742",
     "Payout.js": "e10ba001cd7dbfa037590cb58409d6180d8976a42013c465a29b647470e65391",
     "PrivacyMigration.js": "339163f0f7fae664760e8eebbf5c8eb993e25ff918ccb11f461dad7e08b018a1",
     "Setup.js": "b336712ce6dcdaabdc1c439e5d933729e62b53dc330b287fc6abdd9ee4e4cb72",
-    "Tracking.js": "90596bfb40c8bfbe885327c68e27b72163efd066209ba588e627d8ac2f2ccbfa",
-    "Users.js": "1c5a944ffc80aca043570d9e70f3098ecde84e888c76663174b089b8c8adae73"
+    "Tracking.js": "18fb152321351901776e2f84e1b4ff81d09f6b86e7822a4603069a2fb63c021a",
+    "Users.js": "1c5a944ffc80aca043570d9e70f3098ecde84e888c76663174b089b8c8adae73",
+    "Workbench.js": "790f020f38ef338332845532ccc9de37feb374638a6a2022cfbe8c09f1cf7d77"
   },
-  "tests": {
-    "browser_mock_widths": [
-      360,
-      390,
-      768,
-      1280
-    ],
-    "roles": [
-      "ADMIN",
-      "COURIER"
-    ],
-    "backend_changed": false
-  },
-  "privacy": "No court records, database IDs, credentials or private test results are published.",
-  "api_url_sha256": "14b57b6b6f68e5b4a87e0f347671335a654e17d5616a400d73ebc71066f69b47"
+  "privacy": "No court records, database IDs, credentials or live results included",
+  "source_commit": "78a6c5a113950e5416ba82829ce3a3f1ef569d34",
+  "previous_public_commit": "cafbbbd97a0db611f54c7d73d528013b0d2c04c7",
+  "backend_api_version": "0.7.51",
+  "schema_version": "0.7.45",
+  "api_url_sha256": "14b57b6b6f68e5b4a87e0f347671335a654e17d5616a400d73ebc71066f69b47",
+  "verification": {
+    "ci_run": 46710690524,
+    "regression_suites": "56/56",
+    "browser_suites": "7/7",
+    "apps_script_staging": "PASS; saved splits matched; copied financial tables unchanged",
+    "deployed_financial_modules": "18 protected modules unchanged except exact version/read-only route adapters"
+  }
 }
