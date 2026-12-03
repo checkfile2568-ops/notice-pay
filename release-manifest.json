@@ -5,15 +5,15 @@
   "backend_changed": "API version, one read-only route, new Workbench module; protected deployed engines unchanged",
   "web": {
     "app.css": "1fae2d4925b2111d49b1d93ee9395f3ad2060960ae9f6ac8956f1649a830cda2",
-    "app.js": "e23b5d8e3d7a965a3f4c927bcdd067b4661e37b3b16ff920a29022285e930532",
+    "app.js": "ab0bf8401ae104f710b3101e5a34a49e67c6194660d2dbc4a9c531b136026c03",
     "apple-touch-icon.png": "818d23c0d470f3dbe9b541da7c945698d84aa02190ef28fa6a1e74390d405648",
     "config.js": "6fd5856e2a66777202e4f23761e5b09b5bcc773431b9c13ecf98c4a9d1d84dbf",
     "court-seal.webp": "59d21721f76a54602935f30a56e7dcaca367e3e4ab39e8c6c6160a9bc2e58857",
     "import-formats.js": "edc2fa8ec26b6b713bf654b513b2594cebed944d530133bc83bcb286259e87d1",
     "index.html": "91d304e64b2e5c7eec7c4373040dcdb2bf961c161be856dd44ea98a3850878cb",
     "report-export.js": "61b2798aecfaa4ca79e35e0b26534b3d06b2a85316237770052463b302165c25",
-    "sw.js": "d743f70d4b93f2fdf6fb2a799a2099856f631fd668a3c87e33bde8526b490890",
-    "tools/party-cleaner/notice-pay-party-cleaner-offline.html": "b503a02fe15e408ec01f19db9b67b84ab497c6ea5b994afaa9f0e3f14fa2135d",
+    "sw.js": "abdb449a4d21c764c11fe128a2b8dee90b8cd45358e92bbcbf08be9c6ecfc717",
+    "tools/party-cleaner/notice-pay-party-cleaner-offline.html": "b54e4f3cf2328be63bc812acfe1b847254177c5e3dcc25c2227ffbb695987954",
     "workbench-ui.js": "dcc69ed2198dd543dac67ba6293e96ca86d66a1b29dbda1b0bf8e4f7ed74f787",
     "workbench.css": "d02aca4934ab4d0c482429493ba266d595054a299869b51cb796c9c4c4674cd8",
     "tools/party-cleaner/README.md": "a964fa6c0b6ad9bb4216cc70329fcc3f2cc6f60935755fdc6737af12913e77e0"
@@ -40,20 +40,20 @@
     "Workbench.js": "790f020f38ef338332845532ccc9de37feb374638a6a2022cfbe8c09f1cf7d77"
   },
   "privacy": "No court records, database IDs, credentials or live results included",
-  "source_commit": "c9948bf0300abacba43a3cba065341e2d74a7dfd",
-  "previous_public_commit": "fde5d1ff1c597ef7b27ced23e8c2591d8923e9d8",
+  "source_commit": "08dc4aa7236c904d959a719e92330c83bfedb175",
+  "previous_public_commit": "ebf8836e0fdfe6a7bc6cbf0efb7c256b3127c623",
   "backend_api_version": "0.7.51",
   "schema_version": "0.7.45",
   "api_url_sha256": "14b57b6b6f68e5b4a87e0f347671335a654e17d5616a400d73ebc71066f69b47",
   "verification": {
-    "ci_run": 46799753653,
-    "regression_suites": "58/58",
+    "ci_run": 47033243209,
+    "regression_suites": "59/59",
     "browser_suites": "8/8",
     "apps_script_staging": "PASS; saved splits matched; copied financial tables unchanged",
     "deployed_financial_modules": "18 protected modules unchanged except exact version/read-only route adapters",
     "served_runtime_assets": "12/12 runtime assets and 1/1 documentation source SHA256 matched",
     "post_release_database": "All 22 sheets values/formulas unchanged",
-    "cleaner": "Multiple picker/drop/paste queue; Clean original names and collision-safe ZIP; privacy core unchanged from build20261202-1",
+    "cleaner": "Form36 exact รับเงินจาก depositor header; repeated headers, multi-recipient R1, retries and unchanged money/layout; private workbook checked outside CI",
     "backend_release": "Unchanged Apps Script deployment50 / API0.7.51; no new server deployment",
     "cleaner_browser": "Actual offline Chromium downloads and 360/768/1280px passed"
   },
@@ -65,5 +65,5 @@
     "public_release_commit": "7adc25e7adfb2afacfb48ea5ab194439c7ffeb32",
     "pages_run": 46780641602
   },
-  "cleaner_build": "20261202-2"
+  "cleaner_build": "20261203-1"
 }
