@@ -51,5 +51,6 @@
   "staging_verified": true,
   "source_backup_verified": true,
   "database_backup_verified_22_sheets": true,
-  "post_release_database_verified": false
+  "post_release_database_verified": false,
+  "api_url_sha256": "14b57b6b6f68e5b4a87e0f347671335a654e17d5616a400d73ebc71066f69b47"
 }
