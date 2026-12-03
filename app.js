@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const C = window.NP_CONFIG || {};
-  const UI_VERSION = '0.7.51';
+  const UI_VERSION = '0.7.52';
   let navEpoch = 0;
   const requestKeys = new Map();
   const $ = (s, el) => (el || document).querySelector(s);
@@ -416,26 +416,21 @@
   const PRIVACY_TH = 'ระบบไม่เก็บชื่อคู่ความ · ไม่รับคอลัมน์โจทก์/จำเลย';
   const viewerOnly = () => S.user && S.user.roles.length > 0 && S.user.roles.every((x) => x === 'VIEWER');
   /* 0.7.32: 7 กลุ่มงาน ใช้เส้นทางและสิทธิ์เดิม */
-  function navGroup(p) { return ['ostats','stats'].includes(p) ? 'home' : ['tracking','search','calc','overview','paid','budget','delivery14','regcheck'].includes(p) ? 'overview' : ['import','history','review','changes','claim25'].includes(p) ? 'import' : p === 'reports' ? 'compensation' : ['settings','officers','users','audit'].includes(p) ? 'settings' : p; }
+  function navGroup(p) { return ['ostats','stats','workbench'].includes(p) ? 'home' : ['tracking','search','calc','overview','paid','budget','delivery14'].includes(p) ? 'overview' : ['import','history','review','changes','claim25','settings','officers','users','audit'].includes(p) ? 'adminhub' : ['finance','regcheck','payout','compensation','reports'].includes(p) ? 'financial' : p; }
   function pages() {
     return [
-      {id:'home',th:'ภาพรวมและสถิติ',show:true},
-      {id:'import',th:'นำเข้าและกระทบยอด',show:has('NOTICE','FINANCE','ADMIN')},
-      {id:'overview',th:viewerOnly()?'ยอดรายผู้ส่ง':'ทะเบียนหมาย',show:true},
-      {id:'payout',th:'รอบเบิก 60/40',show:true},
-      {id:'compensation',th:'ค่าตอบแทนและรายงาน',show:true},
-      {id:'settings',th:'ตั้งค่าและข้อมูลอ้างอิง',show:true}
+      {id:'home',th:'สถิติภาพรวม',show:true},
+      {id:'financial',th:'การเงิน',show:true},
+      {id:'overview',th:viewerOnly()?'ยอดรายผู้ส่ง':'เจ้าพนักงานส่งคำคู่ความ',show:true},
+      {id:'adminhub',th:has('ADMIN')?'งานแอดมิน':'ข้อมูลและเครื่องมือ',show:true}
     ];
   }
   function sectionTabs(p) {
     const g = navGroup(p); let links = [];
-    if (g === 'home') links = [['home','สรุปและตรวจค่าหมาย'],['stats','สถิติเดิม'],['ostats','สถิติเจ้าหน้าที่ส่งหมาย']];
-    if (g === 'import') links = [['import','ทะเบียน 50 / 42 / 18 · บัญชี 30'],['claim25','แบบ 25 · ตรวจยอดตามใบเบิก'],['review','รายการรอตรวจ'],['changes','รายการปรับปรุงรออนุมัติ'],['history','ประวัติการนำเข้า']];
-    if (g === 'overview') links = viewerOnly()?[['calc','ยอดอ้างอิงรายผู้ส่ง']]:[['overview','รายการหมาย'],['regcheck','ตรวจสอบการเบิกจ่าย'],['delivery14','หมายในมือ 14 วัน']];
-    if (g === 'finance') links = [['finance','ตรวจเงินงบประมาณ · รายการผิดปกติ']];
-    if (g === 'payout') links = [['payout','รอบเบิก 60/40']];
-    if (g === 'compensation') links = [['compensation','ค่าตอบแทนตามรอบ'],['reports','รายงานรวม']];
-    if (g === 'settings') links = [['settings','ข้อมูลอ้างอิง'],['officers','ผู้ส่งหมายและอัตรา']].concat(has('ADMIN') ? [['users','ผู้ใช้และสิทธิ์'],['audit','ประวัติการใช้งาน']] : []);
+    if (g === 'home') links = [['home','สรุปยอดและสถิติหมาย'],['stats','สถิติเดิม'],['ostats','สถิติเจ้าหน้าที่ส่งหมาย']].concat(viewerOnly()?[]:[['workbench','ตรวจหลักฐานและส่วนต่าง']]);
+    if (g === 'overview') links = viewerOnly()?[['calc','ยอดอ้างอิงรายผู้ส่ง']]:[['overview','ทะเบียนหมาย'],['delivery14','หมายในมือ 14 วัน']];
+    if (g === 'financial') links = (viewerOnly()?[]:[['financial','ตรวจกลุ่มและเลขคดี'],['regcheck','ตรวจสอบการเบิกจ่าย']]).concat([['payout','รอบเบิก 60/40'],['compensation','ค่าตอบแทนตามรอบ'],['reports','รายงานรวม']]);
+    if (g === 'adminhub') links = (has('NOTICE','FINANCE','ADMIN')?[['adminhub','งานนำเข้าและดูแลระบบ'],['import','ทะเบียน 50 / 42 / 18 · บัญชี 30'],['claim25','แบบ 25 · ตรวจยอดตามใบเบิก'],['review','รายการรอตรวจ'],['changes','รายการปรับปรุงรออนุมัติ'],['history','ประวัติการนำเข้า']]:[]).concat([['settings','ข้อมูลอ้างอิง'],['officers','ผู้ส่งหมายและอัตรา']]).concat(has('ADMIN')?[['users','ผู้ใช้และสิทธิ์'],['audit','ประวัติการใช้งาน']]:[]);
     if (!links.length) return null;
     const el = document.createElement('div'); el.className = 'row section-tabs';
     const tabAlias = {paid:'overview',budget:'overview',tracking:'overview',search:'overview',calc:viewerOnly()?'calc':'overview'};
@@ -452,7 +447,7 @@
   function drawNav() {
     $('#nav').innerHTML = (viewerOnly() ? '' : '<button type="button" class="qs-btn" id="qsOpen" aria-label="ค้นเลขคดีดูสถานะ"><span class="qs-long">ค้นเลขคดีดูสถานะ</span><span class="qs-short" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg> ค้นคดี</span> <kbd>Ctrl K</kbd></button>') + pages().filter((p) => p.sec || p.show).map((p) => p.sec
       ? '<div class="nav-sec">' + esc(p.sec) + '</div>'
-      : '<button type="button" data-p="' + p.id + '"' + (p.soon ? ' disabled' : '') + (' class="' + (navGroup(S.page) === p.id ? 'on ' : '') + (!['home','import','overview'].includes(p.id) ? 'nav-secondary' : '') + '"' + (navGroup(S.page) === p.id ? ' aria-current="page"' : '')) + '>' +
+      : '<button type="button" data-p="' + p.id + '"' + (p.soon ? ' disabled' : '') + (' class="' + (navGroup(S.page) === p.id ? 'on ' : '') + (!['home','financial','overview','adminhub'].includes(p.id) ? 'nav-secondary' : '') + '"' + (navGroup(S.page) === p.id ? ' aria-current="page"' : '')) + '>' +
         esc(p.th) + (p.soon ? '<span class="soon">' + esc(p.soon) + '</span>' : '') + '</button>').join('');
     $('#nav').querySelectorAll('button[data-p]:not([disabled])').forEach((b) => b.addEventListener('click', () => { S.payoutSub = 'list'; go(b.dataset.p); }));
     if ($('#qsOpen')) $('#qsOpen').addEventListener('click', openQuickSearch);
@@ -472,7 +467,7 @@
   const RENDER = {};
   function go(p) {
     if (p === 'search') p = 'tracking';
-    if (p === 'finance') p = 'regcheck'; // 0.7.44 เมนูการเงินรวมเข้าทะเบียนหมาย
+    if (p === 'finance') p = 'financial';
     if (!RENDER[p]) return;
     const ticket = ++navEpoch; S.page = p; drawNav();
     const main = $('#main'); main.innerHTML = '';
@@ -560,7 +555,7 @@
         '<div class="tiny muted">วันจ่ายหมาย ' + esc(thDate(r.issued_date) || '—') + ' · ส่ง ' + esc(thDate(r.delivered_date) || 'ยังไม่ส่ง') +
         (r.calc_amount !== '' && r.calc_amount !== undefined ? ' · ' + baht(r.calc_amount) + ' ฿' : '') + (r.calc_rule ? ' · ' + esc(r.calc_rule) : '') + '<br>เปิดดูวันรอบเบิกและหลักฐาน</div></button>').join('') +
         (d.rows.length > 20 ? '<p class="tiny muted" style="margin:6px 4px">แสดง 20 จาก ' + num(d.rows.length) + ' รายการ — ใช้หน้า "ค้นหาหมาย" เพื่อดูทั้งหมด</p>' : '');
-      box.querySelectorAll('[data-quick-open]').forEach(b=>b.onclick=()=>{const r=d.rows[Number(b.dataset.quickOpen)];S.workbenchQuery=r.case_no;S.fy=String(r.fy||S.fy);closeQuickSearch();go('home');});
+      box.querySelectorAll('[data-quick-open]').forEach(b=>b.onclick=()=>{const r=d.rows[Number(b.dataset.quickOpen)];S.workbenchQuery=r.case_no;S.fy=String(r.fy||S.fy);closeQuickSearch();go('workbench');});
     } catch (e) { box.innerHTML = '<p class="small flag-r" style="margin:6px 4px">' + esc(e.message) + '</p>'; }
   }
   document.addEventListener('keydown', (e) => {
@@ -884,7 +879,7 @@
     box.innerHTML=financeCardsHtml(c,f,fy);
     box.querySelectorAll('[data-go]').forEach(b=>{b.onclick=()=>go(b.dataset.go);});
   }
-  { const _home = RENDER.home; RENDER.home = async (m) => { await _home(m); const box = document.createElement('div'); box.className = 'fin-stats-wrap'; const head = m.querySelector('.top'); if (head) head.after(box); else m.prepend(box); await finStatsPanel(box, S.fy); }; }
+  { const _home = RENDER.home; RENDER.home = async (m) => { await _home(m); if(m.id==='fvLegacy')return; const box = document.createElement('div'); box.className = 'fin-stats-wrap'; const head = m.querySelector('.top'); if (head) head.after(box); else m.prepend(box); await finStatsPanel(box, S.fy); }; }
   RENDER.ostats = async (m) => {
     let st = null; try { st = JSON.parse(localStorage.getItem(OST_KEY) || 'null'); } catch (e) { st = null; }
     const td = ostToday();
@@ -3341,9 +3336,9 @@
 
   function paymentForm(m,r){let box=$('#paymentBox');if(!box){box=document.createElement('div');box.id='paymentBox';m.appendChild(box);}box.innerHTML='<form class="clay panel" id="payEvidence"><h3>บันทึกหลักฐานจ่ายเงินจริง</h3><p class="small">รอบ '+esc(r.round_id)+' · ยอด '+baht2(r.total)+' บาท</p><div class="row"><label>วันที่จ่ายจริง<input type="date" class="inp" id="actualDate" required></label><label>เลขที่หลักฐาน / เอกสาร<input class="inp" id="actualRef" maxlength="200" required></label><button class="btn btn-g">บันทึกหลักฐานจ่าย</button></div><p class="tiny muted">ใช้เมื่อจ่ายเงินจริงแล้ว การบันทึกนี้ไม่เปลี่ยนยอดและเศษของรอบ</p></form>';$('#payEvidence').onsubmit=async e=>{e.preventDefault();const b=$('button',e.currentTarget);if(!(await askBox('ยืนยันว่าจ่ายเงินจริงแล้วสำหรับรอบ '+r.round_id+' จำนวน '+baht2(r.total)+' บาท?')))return;b.disabled=true;try{await api('round_payment',{round_id:r.round_id,payment_date:$('#actualDate').value,payment_ref:$('#actualRef').value});toast('บันทึกหลักฐานแล้ว');S.payoutSub='round:'+r.round_id;go('payout');}catch(x){toast(x.message);b.disabled=false;}};box.scrollIntoView({behavior:'smooth'});}
 
-  // 0.7.51: single-page workbench; preserve the current statistical renderer.
+  // 0.7.52: single-page workbench; preserve the current statistical renderer.
   RENDER.stats=RENDER.home;
-  RENDER.home=async m=>{
+  RENDER.workbench=async m=>{
     if(viewerOnly())return RENDER.stats(m);
     const query=S.workbenchQuery||'';S.workbenchQuery='';
     if(!window.NoticeWorkbench){m.textContent='โหลดหน้าสรุปไม่ครบ กรุณาโหลดหน้าใหม่';return;}
@@ -3352,6 +3347,26 @@
       round:id=>{S.payoutSub='round:'+id;go('payout');},
       print:node=>{node.querySelectorAll('button,form,input,select,details').forEach(x=>x.remove());printArea(node.outerHTML);},
       download:(name,text,type)=>{const u=URL.createObjectURL(new Blob([text],{type:type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);}});
+  };
+
+  // Four work areas, with original financial actions and permission checks retained.
+  const financeOptions=m=>({main:m,api:api,date:thDate,detail:registerDetailHtml,fy:S.fy||thaiFyNow(),setFy:fy=>S.fy=fy,go:go,
+    round:id=>{S.payoutSub='round:'+id;go('payout');},openType:type=>{S.financeType=type;go('financial');}});
+  RENDER.home=async m=>{
+    if(viewerOnly())return RENDER.stats(m);
+    if(!window.NoticeFinance)throw Error('โหลดหน้าสรุปไม่ครบ กรุณาโหลดหน้าใหม่');
+    return NoticeFinance.mount(Object.assign(financeOptions(m),{mode:'overview',legacy:box=>RENDER.stats(box)}));
+  };
+  RENDER.financial=async m=>{
+    if(viewerOnly())return RENDER.compensation(m);
+    if(!window.NoticeFinance)throw Error('โหลดหน้าการเงินไม่ครบ กรุณาโหลดหน้าใหม่');
+    const type=S.financeType||'BUDGET';S.financeType='';
+    return NoticeFinance.mount(Object.assign(financeOptions(m),{mode:'groups',payType:type}));
+  };
+  RENDER.adminhub=async m=>{
+    const links=(has('NOTICE','FINANCE','ADMIN')?[['import','นำเข้าทะเบียนและบัญชีจ่าย','แบบ 50 / 42 / 18 / 30 · ใช้ขั้นตอนนำเข้าเดิม'],['claim25','ตรวจแบบ 25','ตรวจยอดและจับคู่ก่อนจัดรอบ'],['review','รายการนำเข้าที่ต้องตรวจ','ตรวจสาเหตุและแก้เฉพาะรายการ'],['changes','รายการปรับปรุง','ตรวจการเปลี่ยนข้อมูลที่ล็อกแล้ว'],['history','ประวัติการนำเข้า','ตรวจไฟล์และผลการนำเข้าแต่ละครั้ง']]:[]).concat([['settings','ตั้งค่าและข้อมูลอ้างอิง','ปีงบประมาณ อัตรา และข้อมูลระบบ'],['officers','ผู้ส่งหมายและอัตรา','ตรวจข้อมูลเจ้าพนักงานและพื้นที่']]).concat(has('ADMIN')?[['users','ผู้ใช้และสิทธิ์','จัดการตามสิทธิ์แอดมินเดิม'],['audit','ประวัติการใช้งาน','ตรวจสอบการทำรายการในระบบ']]:[]);
+    m.innerHTML=top(has('ADMIN')?'งานแอดมิน · นำเข้าและตั้งค่า':'ข้อมูลและเครื่องมือ')+'<p class="note g">'+esc(PRIVACY_TH)+' · ตัดชื่อด้วยเครื่องมือเดิมก่อนนำเข้าทุกครั้ง</p><div class="fv-two">'+links.map(([id,label,desc])=>'<section class="clay panel"><h3>'+esc(label)+'</h3><p>'+esc(desc)+'</p><button type="button" class="btn btn-g" data-admin-go="'+id+'">เปิดงาน</button></section>').join('')+'</div>';
+    m.querySelectorAll('[data-admin-go]').forEach(b=>b.onclick=()=>go(b.dataset.adminGo));
   };
 
   // ข้อความที่เติมทีหลัง (ผลค้น รายการรอยืนยัน หน่วยเบิก ตัวเลขวิ่ง) ก็จัดตัดบรรทัดด้วย
