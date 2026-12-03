@@ -1,6 +1,6 @@
 {
   "version": "0.7.52",
-  "release_state": "RELEASE_CANDIDATE",
+  "release_state": "DEPLOYED_VERIFIED",
   "source_basis": "Verified Apps Script deployment 51 / API 0.7.52 / schema 0.7.45; original 18 financial modules protected",
   "backend_changed": "API version and read-only FINANCE view in existing Workbench route only; original 18 accounting modules unchanged except API version and existing route adapter",
   "web": {
@@ -51,6 +51,25 @@
   "staging_verified": true,
   "source_backup_verified": true,
   "database_backup_verified_22_sheets": true,
-  "post_release_database_verified": false,
-  "api_url_sha256": "14b57b6b6f68e5b4a87e0f347671335a654e17d5616a400d73ebc71066f69b47"
+  "post_release_database_verified": true,
+  "api_url_sha256": "14b57b6b6f68e5b4a87e0f347671335a654e17d5616a400d73ebc71066f69b47",
+  "served_text_assets_verified": 10,
+  "login_ui_verified": "0.7.52",
+  "production_post_pin_e2e": false,
+  "pages_run": 47169371776,
+  "public_release_commit": "7367ac2cd011a054c8d0701388f65ff9bdc4aafc",
+  "verification": {
+    "ci_run": 47167618930,
+    "regression_suites": "61/61",
+    "browser_suites": "9/9",
+    "staging": "PASS on verified current copy; all 22 sheets unchanged",
+    "production": "10/10 served text assets exact; UI/API0.7.52; no live post-PIN E2E",
+    "post_release_database": "22/22 values/formulas unchanged"
+  },
+  "deployment": {
+    "backend_version": 51,
+    "api": "0.7.52",
+    "ui": "0.7.52",
+    "schema": "0.7.45"
+  }
 }
