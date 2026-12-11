@@ -1,6 +1,6 @@
 {
   "version": "0.7.53",
-  "release_state": "VERIFIED_CANDIDATE",
+  "release_state": "DEPLOYED_VERIFIED_WITH_PIN_E2E_PENDING",
   "source_basis": "Deployed 0.7.52 source (feat/finance-overview-0752); schema 0.7.45 unchanged",
   "backend_changed": "New FileRound module (file_round_preview read-only, file_round_confirm journaled write) records rounds from court Form 30 (PAID by pay date) and Form 25 (FREE: non-budget receipt within entry-date range) into existing PAYOUT_ROUNDS/PAYOUT_ITEMS using unchanged payoutSplit_/carryFor_; original 18 modules unchanged except API version and exact route/write-flag adapters",
   "web": {
@@ -50,5 +50,31 @@
   "synthetic_ci_run": 48740935041,
   "synthetic_suites": "63/63",
   "original_backend_version": 51,
-  "api_url_sha256": "14b57b6b6f68e5b4a87e0f347671335a654e17d5616a400d73ebc71066f69b47"
+  "api_url_sha256": "14b57b6b6f68e5b4a87e0f347671335a654e17d5616a400d73ebc71066f69b47",
+  "apps_script_deployment": 52,
+  "pages_run": 48757863202,
+  "public_release_commit": "3dc5ce179202823ad4275f5e45d6be256585f3dd",
+  "source_backup_verified": true,
+  "database_backup_verified_22_sheets": true,
+  "post_release_database_verified": true,
+  "served_assets_verified": 17,
+  "production_post_pin_e2e": false,
+  "deployment": {
+    "backend_version": 52,
+    "api": "0.7.53",
+    "ui": "0.7.53",
+    "schema": "0.7.45"
+  },
+  "verification": {
+    "ci_run": 48740935041,
+    "regression_suites": "63/63",
+    "dependency_audit": "0 vulnerabilities",
+    "staging": "Read-only isolated in-memory Sheets harness populated from 8 verified copied tables; no cloud staging execution claimed",
+    "production": "API0.7.53 and rendered login UI0.7.53; all 17 served assets exact; login with user PIN and real-file preview still pending",
+    "post_release_database": "22/22 sheets values/formulas unchanged across 108 bounded ranges",
+    "rollback": {
+      "backend_version": 51,
+      "public_commit": "af14000cb7b21d184a68d7fcfdd13b018fec4df3"
+    }
+  }
 }
