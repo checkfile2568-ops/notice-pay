@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const C = window.NP_CONFIG || {};
-  const UI_VERSION = '0.7.52';
+  const UI_VERSION = '0.7.53';
   let navEpoch = 0;
   const requestKeys = new Map();
   const $ = (s, el) => (el || document).querySelector(s);
@@ -287,7 +287,7 @@
     if (!C.API_URL || /วางลิงก์/.test(C.API_URL)) throw Object.assign(new Error('ยังไม่ได้ตั้งค่า API_URL ใน config.js'), { code: 'CONFIG' });
     const epoch = navEpoch;
     const payload = Object.assign({}, body || {});
-    const writing = ['free_check_save','import_commit','payout_confirm','payout_cancel','payout_noclaim','review_resolve','round_payment','round_payment_bulk','ledger_reconcile','ledger_outside','change_decide','change_decide_bulk','adjust_void','payout_draft','claim_confirm'].includes(action) || (['ledger_import','inhand_dates'].includes(action) && payload.commit);
+    const writing = ['free_check_save','import_commit','payout_confirm','payout_cancel','payout_noclaim','review_resolve','round_payment','round_payment_bulk','ledger_reconcile','ledger_outside','change_decide','change_decide_bulk','adjust_void','payout_draft','claim_confirm','file_round_confirm'].includes(action) || (['ledger_import','inhand_dates'].includes(action) && payload.commit);
     const retryKey = writing ? action + ':' + JSON.stringify(payload) : '';
     if (writing && !payload.request_id) { if (!requestKeys.has(retryKey)) requestKeys.set(retryKey, crypto.randomUUID()); payload.request_id = requestKeys.get(retryKey); }
     // 0.7.22: งานบันทึกใหญ่ (เช่น นำเข้า) ใช้เวลาได้ถึงหลายนาที — รอได้นานกว่า และถ้าเซิร์ฟเวอร์ยังทำคำขอเดิมอยู่ (BUSY)
@@ -2005,12 +2005,13 @@
     if (/^new:/.test(sub)) return payoutNew(m, sub.split(':')[1], sub.split(':')[2]);
     if (sub === 'backlog') return payoutBacklog(m);
     if (sub === 'claim') return payoutClaim(m);
+    if (sub === 'file') return payoutFile(m);
     if (/^round:/.test(sub)) return payoutRound(m, sub.slice(6));
     const d = await api('payout_list');
     const names = d.officers, bl = d.backlog;
     const T = bl.reduce((a, b) => ({ pn: a.pn + b.paid_n, p: a.p + b.paid, bn: a.bn + b.budget_n, b: a.b + b.budget, h: a.h + b.held_n }), { pn: 0, p: 0, bn: 0, b: 0, h: 0 });
     const bk = d.blocked || {}, lf = d.last_free;
-    m.innerHTML = top('รอบเบิก 60/40', d.can_create ? '<div class="row" style="gap:8px"><button type="button" class="btn btn-g" id="pNewF">เตรียมเบิกหมายฟรี</button><button type="button" class="btn" id="pNewP">+ รอบหมายมีเงิน (บัญชี 30)</button><button type="button" class="btn btn-sm" id="pNewC" title="ตรวจแบบ 25 แยกต่างหาก ไม่เปลี่ยนสูตรและลำดับรอบเดิม">ตรวจแบบ 25 (ทางเลือก)</button></div>' : '') +
+    m.innerHTML = top('รอบเบิก 60/40', d.can_create ? '<div class="row" style="gap:8px"><button type="button" class="btn btn-g" id="pNewFile" title="วางแบบ 30 และแบบ 25 แล้วบันทึกรอบได้ทันที">แบ่ง 60/40 จากไฟล์ (แบบ 25 + 30)</button><button type="button" class="btn" id="pNewF">เตรียมเบิกหมายฟรี</button><button type="button" class="btn" id="pNewP">+ รอบหมายมีเงิน (บัญชี 30)</button><button type="button" class="btn btn-sm" id="pNewC" title="ตรวจแบบ 25 แยกต่างหาก ไม่เปลี่ยนสูตรและลำดับรอบเดิม">ตรวจแบบ 25 (ทางเลือก)</button></div>' : '') +
       '<div class="clay panel pinfo">' +
         '<div class="pinfo-r"><span class="pchip pf">งบประมาณ</span><div><b>' + (lf ? 'เบิกหมายฟรีล่าสุด ' + esc(thDate(lf.pay_date)) : 'ยังไม่เคยเบิกหมายฟรีในระบบ') + '</b>' +
           (lf ? '<span class="small muted">' + (lf.cutoff ? ' · ลงข้อมูลถึง ' + esc(thDate(lf.cutoff)) : '') + ' · ' + baht2(lf.total) + '&nbsp;฿</span>' : '') +
@@ -2033,6 +2034,7 @@
           '</td><td>' + roundStatusHtml(r) + '</td><td><button type="button" class="btn btn-sm" data-r="' + esc(r.round_id) + '">ดู / พิมพ์</button></td></tr>').join('') +
         '</tbody></table></div>' : '<p class="small muted" style="margin:0">ยังไม่มีรอบเบิก</p>') +
       '<p class="tiny muted" style="margin:8px 2px 0">1 รอบ = 1 ประเภท 1 วันที่จ่าย · วันเดียวกันตั้งรอบหมายฟรีก่อน แล้วเศษยกไปรอบหมายเงิน · เศษยกต่อเนื่องตามลำดับวันที่ (ตั้งรอบย้อนหลังให้เรียงจากเก่าไปใหม่)</p></div>';
+    if ($('#pNewFile')) $('#pNewFile').addEventListener('click', () => { S.payoutSub = 'file'; go('payout'); });
     if ($('#pNewC')) $('#pNewC').addEventListener('click', () => { S.payoutSub = 'claim'; go('payout'); });
     if ($('#pNewF')) $('#pNewF').addEventListener('click', () => { S.payoutSub = 'new:FREE'; go('payout'); });
     if ($('#pNewP')) $('#pNewP').addEventListener('click', () => { S.payoutSub = 'new:PAID'; go('payout'); });
@@ -2636,6 +2638,13 @@
     }));
   }
 
+  /* 0.7.53 แบ่ง 60/40 จากไฟล์ศาล (แบบ 30 หมายเงิน · แบบ 25 หมายศาล) */
+  function payoutFile(m) {
+    if (!has('NOTICE', 'FINANCE', 'ADMIN')) throw new Error('ไม่มีสิทธิ์');
+    if (!window.NoticeFileRound) throw new Error('โหลดหน้าแบ่งจากไฟล์ไม่ครบ กรุณาโหลดหน้าใหม่');
+    return window.NoticeFileRound.mount({ main: m, api: api, date: thDate, toast: toast, ask: askBox,
+      back: () => { S.payoutSub = 'list'; go('payout'); }, round: (rid) => { S.payoutSub = 'round:' + rid; go('payout'); } });
+  }
   async function payoutRound(m, rid) {
     const d = await api('payout_get', { round_id: rid });
     const r = d.round, names = d.officers, free = r.round_type === 'FREE';

@@ -9,9 +9,9 @@ const read=(base,p)=>fs.readFileSync(path.join(base,p)),sha=b=>crypto.createHash
 const version=(s,k)=>(s.match(new RegExp('\\b'+k+'\\s*[:=]\\s*[\'\"]([^\'\"]+)[\'\"]'))||[])[1];
 for(const [p,h] of Object.entries(m.web))assert.equal(sha(read(root,p)),h,'Published asset changed: '+p);
 for(const [p,h] of Object.entries(m.backend))assert.equal(sha(read(source,'gas-clasp/'+p)),h,'Backend differs from tested candidate: '+p);
-assert.equal(Object.keys(m.backend).length,19,'Complete deployed 19-module backend required');
+assert.equal(Object.keys(m.backend).length,20,'Complete deployed 20-module backend required');
 for(const p of Object.keys(m.web).filter(p=>p!=='config.js'))assert.deepEqual(read(root,p),read(source,'web/'+p),'Published/private web mismatch: '+p);
-const ui=read(root,'app.js').toString()+'\n'+read(root,'workbench-ui.js').toString()+'\n'+read(root,'finance-ui.js').toString(),cfg=read(root,'config.js').toString(),gas=read(source,'gas-clasp/Config.js').toString(),router=read(source,'gas-clasp/Code.js').toString(),ledger=read(source,'gas-clasp/Ledger.js').toString();
+const ui=read(root,'app.js').toString()+'\n'+read(root,'workbench-ui.js').toString()+'\n'+read(root,'finance-ui.js').toString()+'\n'+read(root,'fileround-ui.js').toString(),cfg=read(root,'config.js').toString(),gas=read(source,'gas-clasp/Config.js').toString(),router=read(source,'gas-clasp/Code.js').toString(),ledger=read(source,'gas-clasp/Ledger.js').toString();
 for(const v of [version(ui,'UI_VERSION'),version(cfg,'VERSION'),version(gas,'API_VERSION')])assert.equal(v,m.version,'Coordinated version mismatch');
 const endpoint=(cfg.match(/API_URL:\s*['"]([^'"]+)['"]/)||[])[1];
 assert.ok(endpoint&&sha(endpoint)===m.api_url_sha256,'Production endpoint must remain unchanged');
