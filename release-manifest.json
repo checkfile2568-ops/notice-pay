@@ -1,6 +1,6 @@
 {
   "version": "0.7.53",
-  "release_state": "DEPLOYED_VERIFIED_WITH_PIN_E2E_PENDING",
+  "release_state": "DEPLOYED_VERIFIED_READONLY_SMOKE",
   "source_basis": "Deployed 0.7.52 source (feat/finance-overview-0752); schema 0.7.45 unchanged",
   "backend_changed": "New FileRound module (file_round_preview read-only, file_round_confirm journaled write) records rounds from court Form 30 (PAID by pay date) and Form 25 (FREE: non-budget receipt within entry-date range) into existing PAYOUT_ROUNDS/PAYOUT_ITEMS using unchanged payoutSplit_/carryFor_; original 18 modules unchanged except API version and exact route/write-flag adapters",
   "web": {
@@ -70,11 +70,26 @@
     "regression_suites": "63/63",
     "dependency_audit": "0 vulnerabilities",
     "staging": "Read-only isolated in-memory Sheets harness populated from 8 verified copied tables; no cloud staging execution claimed",
-    "production": "API0.7.53 and rendered login UI0.7.53; all 17 served assets exact; login with user PIN and real-file preview still pending",
+    "production": "API/UI0.7.53; 17 served assets exact; authorized login and file-round screen verified; both synthetic Form25/Form30 read by live browser with correct 60/40 carry-chain preview; no financial confirmation or payment performed",
     "post_release_database": "22/22 sheets values/formulas unchanged across 108 bounded ranges",
     "rollback": {
       "backend_version": 51,
       "public_commit": "af14000cb7b21d184a68d7fcfdd13b018fec4df3"
+    },
+    "live_preview": {
+      "inputs": "Synthetic Form25 300 THB and Form30 900 THB; N48; opening carry0",
+      "FREE": {
+        "per_seat": 2,
+        "carry_out": 24
+      },
+      "PAID": {
+        "carry_in": 24,
+        "per_seat": 8,
+        "carry_out": 0
+      },
+      "rounds_unchanged": true
     }
-  }
+  },
+  "production_login_verified": true,
+  "production_post_pin_preview": true
 }
