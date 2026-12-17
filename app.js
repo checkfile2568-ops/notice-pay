@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const C = window.NP_CONFIG || {};
-  const UI_VERSION = '0.7.53';
+  const UI_VERSION = '0.7.54';
   let navEpoch = 0;
   const requestKeys = new Map();
   const $ = (s, el) => (el || document).querySelector(s);
@@ -283,7 +283,13 @@
 
   /* ---------------------------------------------------------------- API */
   const BUSY_RETRIES = 8, BUSY_WAIT_MS = Number(C.BUSY_WAIT_MS) || 15000;
+  /* 0.7.54 นับคำขอข้อมูลระหว่างหน้าโหลดหลังเข้าสู่ระบบ (ใช้แสดง 0–100%) */
+  const BOOT = { on: false, started: 0, done: 0 };
   async function api(action, body) {
+    const counted = BOOT.on; if (counted) BOOT.started++;
+    try { return await apiRaw(action, body); } finally { if (counted) BOOT.done++; }
+  }
+  async function apiRaw(action, body) {
     if (!C.API_URL || /วางลิงก์/.test(C.API_URL)) throw Object.assign(new Error('ยังไม่ได้ตั้งค่า API_URL ใน config.js'), { code: 'CONFIG' });
     const epoch = navEpoch;
     const payload = Object.assign({}, body || {});
@@ -405,6 +411,7 @@
     navEpoch++; closeQuickSearch(); ['qs','printArea'].forEach((id) => { const e = document.getElementById(id); if (e) e.remove(); });
     resetImport(); delete IM.meta; requestKeys.clear(); S.fy = ''; S.calcMode = 'ALL'; S.pin = ''; S.busy = false;
     S.token = ''; S.user = null; S.pick = null;
+    BOOT.on = false; { const bo = document.getElementById('bootOv'); if (bo) bo.remove(); }
     $('#app').classList.add('hidden'); $('#login').classList.remove('hidden');
     $('#q').value = ''; $('#picks').innerHTML = ''; showStep(1);
   }
@@ -442,7 +449,36 @@
     $('#meAv').textContent = S.user.name.charAt(0);
     if($('#appVer'))$('#appVer').textContent='หน้าเว็บรุ่น '+UI_VERSION;
     $('#logout').onclick = async () => { try { await api('logout'); } catch (e) {} backToLogin(); };
-    initNavMore(); drawNav(); go('home');
+    initNavMore(); drawNav(); bootLoader(go('home'));
+  }
+  /* 0.7.54 หน้าโหลดหลังเข้าสู่ระบบ: พื้นหลังจาง · 0–100% ตามคำขอข้อมูลของหน้าแรกจริง · ปิดเองเมื่อโหลดเสร็จ */
+  function bootLoader(work) {
+    const old = document.getElementById('bootOv'); if (old) old.remove();
+    const ov = document.createElement('div'); ov.id = 'bootOv'; ov.className = 'boot-ov';
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'bootT');
+    ov.innerHTML = '<div class="boot-card"><img src="court-seal.webp" alt="" class="boot-seal">' +
+      '<p class="boot-pct" aria-hidden="true"><b id="bootN">0</b><span>%</span></p>' +
+      '<div class="boot-bar" role="progressbar" aria-label="ความคืบหน้าการโหลดข้อมูล" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="bootFill"></i></div>' +
+      '<p class="boot-t" id="bootT">โปรดรอสักครู่ ระบบกำลังโหลดข้อมูล</p>' +
+      '<p class="boot-p"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>' +
+      '<span><b class="nb">ระบบไม่รับชื่อคู่ความ</b><br><span class="nb">ข้อมูลส่วนบุคคล</span><span class="nb">ถูกตัดออกตั้งแต่ในเครื่อง</span> <span class="nb">ก่อนนำเข้าทุกครั้ง</span> <b class="nb">(Cut Offline)</b></span></p></div>';
+    document.body.appendChild(ov);
+    BOOT.on = true; BOOT.started = 0; BOOT.done = 0;
+    const t0 = performance.now(), fill = ov.querySelector('#bootFill'), num = ov.querySelector('#bootN'), bar = ov.querySelector('.boot-bar');
+    let shown = 0, finished = false;
+    const paint = () => { const v = Math.floor(shown); fill.style.width = v + '%'; num.textContent = v; bar.setAttribute('aria-valuenow', v); };
+    const timer = setInterval(() => {
+      const t = performance.now() - t0, req = BOOT.started ? BOOT.done / BOOT.started : 0;
+      const target = finished ? 100 : Math.min(95, 70 * (1 - Math.exp(-t / 3000)) + 25 * req);
+      if (target > shown) shown = Math.min(target, shown + Math.max(0.6, (target - shown) * (finished ? 0.35 : 0.15)));
+      paint();
+      if (finished && shown >= 100) {
+        clearInterval(timer); BOOT.on = false;
+        setTimeout(() => { ov.classList.add('out'); setTimeout(() => ov.remove(), reduceMotion() ? 0 : 380); }, 220);
+      }
+    }, 50);
+    const end = () => { finished = true; };
+    Promise.race([Promise.resolve(work), new Promise((ok) => setTimeout(ok, 45000))]).then(end, end);
   }
   function drawNav() {
     $('#nav').innerHTML = (viewerOnly() ? '' : '<button type="button" class="qs-btn" id="qsOpen" aria-label="ค้นเลขคดีดูสถานะ"><span class="qs-long">ค้นเลขคดีดูสถานะ</span><span class="qs-short" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg> ค้นคดี</span> <kbd>Ctrl K</kbd></button>') + pages().filter((p) => p.sec || p.show).map((p) => p.sec
@@ -474,12 +510,13 @@
     const tabs = sectionTabs(p); if (tabs) main.appendChild(tabs);
     const m = document.createElement('div'); m.className = 'page-body'; main.appendChild(m);
     m.innerHTML = '<div class="clay panel"><span class="spin"></span> <span class="muted">กำลังโหลด…</span></div>';
-    Promise.resolve().then(() => RENDER[p](m)).then(() => { if (ticket === navEpoch) { glueThai(m); reveal(m); } }).catch((e) => {
+    const run = Promise.resolve().then(() => RENDER[p](m)).then(() => { if (ticket === navEpoch) { glueThai(m); reveal(m); } }).catch((e) => {
       if (ticket !== navEpoch || e.code === 'VIEW_CHANGED') return;
       m.innerHTML = '<div class="clay panel"><p class="note r">' + esc(e.message) + '</p>' + (e.code === 'RECOVERY_REQUIRED' ? '<button class="btn btn-g" id="recoverWork">ตรวจและกู้คืนงานบันทึก</button>' : '') + '</div>';
       if ($('#recoverWork')) $('#recoverWork').onclick = recoverWork;
     });
     main.focus({preventScroll:true}); window.scrollTo(0,0);
+    return run;
   }
   async function recoverWork() {
     try { const d = await api('operation_status'); if (!d.pending) { go('home'); return; } if (!d.pending.can_resume) return toast('กรุณาให้เจ้าของรายการหรือผู้ดูแลกู้คืนงานนี้');
