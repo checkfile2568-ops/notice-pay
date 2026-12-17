@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const C = window.NP_CONFIG || {};
-  const UI_VERSION = '0.7.54';
+  const UI_VERSION = '0.7.55';
   let navEpoch = 0;
   const requestKeys = new Map();
   const $ = (s, el) => (el || document).querySelector(s);
@@ -423,25 +423,66 @@
   const PRIVACY_TH = 'ระบบไม่เก็บชื่อคู่ความ · ไม่รับคอลัมน์โจทก์/จำเลย';
   const viewerOnly = () => S.user && S.user.roles.length > 0 && S.user.roles.every((x) => x === 'VIEWER');
   /* 0.7.32: 7 กลุ่มงาน ใช้เส้นทางและสิทธิ์เดิม */
-  function navGroup(p) { return ['ostats','stats','workbench'].includes(p) ? 'home' : ['tracking','search','calc','overview','paid','budget','delivery14'].includes(p) ? 'overview' : ['import','history','review','changes','claim25','settings','officers','users','audit'].includes(p) ? 'adminhub' : ['finance','regcheck','payout','compensation','reports'].includes(p) ? 'financial' : p; }
+  /* 0.7.55 เมนูแบ่ง 2 งานที่ไม่ขึ้นต่อกัน: ติดตามหมาย (ทะเบียน 50/42/36/18 → หมายในมือ 14 วัน · สถิติ) และ การเงิน (ไฟล์ 25/30 → แบ่ง 60/40)
+     เครื่องมือเดิมทุกหน้ายังอยู่ ย้ายไปไว้ใน "เครื่องมือเพิ่มเติม" · ไม่ลบหน้าใด */
+  function navGroup(p) {
+    if (['ostats','stats','workbench'].includes(p)) return 'home';
+    if (['tracking','search','calc','overview','paid','budget','delivery14','import','history','review','changes'].includes(p)) return 'overview';
+    if (['finance','regcheck','payout','compensation','reports','claim25'].includes(p)) return 'financial';
+    if (['settings','officers','users','audit'].includes(p)) return 'adminhub';
+    return p;
+  }
+  const importer = () => has('NOTICE','FINANCE','ADMIN');
   function pages() {
     return [
       {id:'home',th:'สถิติภาพรวม',show:true},
-      {id:'financial',th:'การเงิน',show:true},
-      {id:'overview',th:viewerOnly()?'ยอดรายผู้ส่ง':'เจ้าพนักงานส่งคำคู่ความ',show:true},
-      {id:'adminhub',th:has('ADMIN')?'งานแอดมิน':'ข้อมูลและเครื่องมือ',show:true}
+      {id:'weekly',th:'นำเข้าไฟล์',show:importer()},
+      {id:'financial',th:'การเงิน 60/40',show:true},
+      {id:'overview',th:viewerOnly()?'ยอดรายผู้ส่ง':'ติดตามหมาย',show:true},
+      {id:'adminhub',th:has('ADMIN')?'เครื่องมือ · แอดมิน':'เครื่องมือ',show:true}
     ];
   }
+  /* เมนูหลักพาไปหน้าที่ใช้บ่อยที่สุดของกลุ่ม */
+  function navTarget(id) {
+    if (viewerOnly()) return id;
+    if (id === 'financial') return 'payout';
+    if (id === 'overview') return 'delivery14';
+    return id;
+  }
+  function sectionLinks(g) {
+    const v = viewerOnly(), imp = importer();
+    if (g === 'home') return { main: [['home','สถิติภาพรวม'],['ostats','สถิติเจ้าหน้าที่ส่งหมาย']], tools: [['stats','สถิติเดิม']].concat(v ? [] : [['workbench','ตรวจหลักฐานและส่วนต่าง']]) };
+    if (g === 'overview') return v ? { main: [['calc','ยอดอ้างอิงรายผู้ส่ง']], tools: [] } :
+      { main: (imp ? [['import','นำเข้าทะเบียน 50 / 42 / 36 / 18']] : []).concat([['delivery14','หมายในมือ 14 วัน']]),
+        tools: [['overview','ทะเบียนหมาย']].concat(imp ? [['review','รายการรอตรวจ'],['changes','รายการปรับปรุง'],['history','ประวัติการนำเข้า']] : []) };
+    if (g === 'financial') return { main: [['payout','รอบเบิก 60/40']].concat(imp ? [['#frhist','เบิกไปแล้ว / ค้นเลขคดี']] : []).concat([['compensation','ค่าตอบแทนตามรอบ / พิมพ์']]),
+      tools: (v ? [] : [['financial','ตรวจกลุ่มและเลขคดี'],['regcheck','ตรวจสอบการเบิกจ่าย']]).concat(imp ? [['claim25','แบบ 25 · ตรวจยอดตามใบเบิก (ทางเดิม)']] : []).concat([['reports','รายงานรวม']]) };
+    if (g === 'adminhub') return { main: [['adminhub','เครื่องมือทั้งหมด'],['settings','ข้อมูลอ้างอิง']].concat(has('ADMIN') ? [['officers','ผู้ส่งหมายและอัตรา'],['users','ผู้ใช้และสิทธิ์'],['audit','ประวัติการใช้งาน']] : []), tools: [] };
+    return { main: [], tools: [] };
+  }
+  function goLink(id) {
+    if (id === '#frhist') { S.frOpen = { hist: {} }; S.payoutSub = 'file'; return go('payout'); }
+    if (id === 'payout') S.payoutSub = 'list';
+    return go(id);
+  }
   function sectionTabs(p) {
-    const g = navGroup(p); let links = [];
-    if (g === 'home') links = [['home','สรุปยอดและสถิติหมาย'],['stats','สถิติเดิม'],['ostats','สถิติเจ้าหน้าที่ส่งหมาย']].concat(viewerOnly()?[]:[['workbench','ตรวจหลักฐานและส่วนต่าง']]);
-    if (g === 'overview') links = viewerOnly()?[['calc','ยอดอ้างอิงรายผู้ส่ง']]:[['overview','ทะเบียนหมาย'],['delivery14','หมายในมือ 14 วัน']];
-    if (g === 'financial') links = (viewerOnly()?[]:[['financial','ตรวจกลุ่มและเลขคดี'],['regcheck','ตรวจสอบการเบิกจ่าย']]).concat([['payout','รอบเบิก 60/40'],['compensation','ค่าตอบแทนตามรอบ'],['reports','รายงานรวม']]);
-    if (g === 'adminhub') links = (has('NOTICE','FINANCE','ADMIN')?[['adminhub','งานนำเข้าและดูแลระบบ'],['import','ทะเบียน 50 / 42 / 18 · บัญชี 30'],['claim25','แบบ 25 · ตรวจยอดตามใบเบิก'],['review','รายการรอตรวจ'],['changes','รายการปรับปรุงรออนุมัติ'],['history','ประวัติการนำเข้า']]:[]).concat([['settings','ข้อมูลอ้างอิง'],['officers','ผู้ส่งหมายและอัตรา']]).concat(has('ADMIN')?[['users','ผู้ใช้และสิทธิ์'],['audit','ประวัติการใช้งาน']]:[]);
-    if (!links.length) return null;
-    const el = document.createElement('div'); el.className = 'row section-tabs';
+    const L = sectionLinks(navGroup(p)); if (!L.main.length && !L.tools.length) return null;
     const tabAlias = {paid:'overview',budget:'overview',tracking:'overview',search:'overview',calc:viewerOnly()?'calc':'overview'};
-    links.forEach(([id,label]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm' + (id === p || id === tabAlias[p] ? ' btn-g' : ''); if (id === p || id === tabAlias[p]) b.setAttribute('aria-current','page'); b.textContent = label; b.onclick = () => go(id); el.appendChild(b); }); return el;
+    const cur = (id) => id === p || id === tabAlias[p];
+    const el = document.createElement('div'); el.className = 'row section-tabs';
+    const mk = (id, label, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls + (cur(id) ? ' btn-g' : ''); if (cur(id)) b.setAttribute('aria-current','page'); b.textContent = label; b.dataset.st = id; b.onclick = () => goLink(id); return b; };
+    L.main.forEach(([id,label]) => el.appendChild(mk(id, label, 'btn btn-sm')));
+    if (L.tools.length) {
+      const on = L.tools.find(([id]) => cur(id));
+      const d = document.createElement('details'); d.className = 'st-more' + (on ? ' on' : '');
+      d.innerHTML = '<summary class="btn btn-sm' + (on ? ' btn-g' : '') + '">' + (on ? 'เครื่องมือ: ' + esc(on[1]) : 'เครื่องมือเพิ่มเติม') + ' ▾</summary>';
+      const menu = document.createElement('div'); menu.className = 'st-menu clay';
+      L.tools.forEach(([id,label]) => menu.appendChild(mk(id, label, 'st-item')));
+      d.appendChild(menu); el.appendChild(d);
+      document.addEventListener('click', (e) => { if (d.open && !d.contains(e.target)) d.open = false; });
+      d.addEventListener('keydown', (e) => { if (e.key === 'Escape') { d.open = false; d.querySelector('summary').focus(); } });
+    }
+    return el;
   }
   function enterApp() {
     $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
@@ -483,9 +524,9 @@
   function drawNav() {
     $('#nav').innerHTML = (viewerOnly() ? '' : '<button type="button" class="qs-btn" id="qsOpen" aria-label="ค้นเลขคดีดูสถานะ"><span class="qs-long">ค้นเลขคดีดูสถานะ</span><span class="qs-short" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg> ค้นคดี</span> <kbd>Ctrl K</kbd></button>') + pages().filter((p) => p.sec || p.show).map((p) => p.sec
       ? '<div class="nav-sec">' + esc(p.sec) + '</div>'
-      : '<button type="button" data-p="' + p.id + '"' + (p.soon ? ' disabled' : '') + (' class="' + (navGroup(S.page) === p.id ? 'on ' : '') + (!['home','financial','overview','adminhub'].includes(p.id) ? 'nav-secondary' : '') + '"' + (navGroup(S.page) === p.id ? ' aria-current="page"' : '')) + '>' +
+      : '<button type="button" data-p="' + p.id + '"' + (p.soon ? ' disabled' : '') + (' class="' + (navGroup(S.page) === p.id ? 'on ' : '') + (!['home','weekly','financial','overview','adminhub'].includes(p.id) ? 'nav-secondary' : '') + '"' + (navGroup(S.page) === p.id ? ' aria-current="page"' : '')) + '>' +
         esc(p.th) + (p.soon ? '<span class="soon">' + esc(p.soon) + '</span>' : '') + '</button>').join('');
-    $('#nav').querySelectorAll('button[data-p]:not([disabled])').forEach((b) => b.addEventListener('click', () => { S.payoutSub = 'list'; go(b.dataset.p); }));
+    $('#nav').querySelectorAll('button[data-p]:not([disabled])').forEach((b) => b.addEventListener('click', () => { S.payoutSub = 'list'; go(navTarget(b.dataset.p)); }));
     if ($('#qsOpen')) $('#qsOpen').addEventListener('click', openQuickSearch);
     navMoreSync(true);
   }
@@ -1037,6 +1078,7 @@
       '<p class="small muted" style="margin:0 6px">กฎการนำเข้าตามข้อกำหนดฉบับ 4.0 ข้อ 3: นำเข้าไฟล์เดิมซ้ำได้ ยอดไม่เพิ่ม · ไม่ลบข้อมูลที่ไม่อยู่ในไฟล์ล่าสุด · หมายที่เข้ารอบจ่าย/เบิกแล้วจะไม่ถูกเขียนทับ</p>';
     $('#npOpen25').onclick=()=>go('claim25');
     paintKinds(); bindBatch();
+    if (S.regFiles && S.regFiles.length) { const f = S.regFiles; S.regFiles = null; setTimeout(() => batchRead(f), 0); }   // 0.7.55 ส่งต่อจากหน้า "นำเข้าไฟล์"
     const gd = $('#imGuide');
     if (gd) { $('#imGuideClose').addEventListener('click', () => { gd.open = false; gd.scrollIntoView({ block: 'nearest' }); }); }
     m.querySelectorAll('.kind').forEach((b) => b.addEventListener('click', () => {
@@ -2048,7 +2090,9 @@
     const names = d.officers, bl = d.backlog;
     const T = bl.reduce((a, b) => ({ pn: a.pn + b.paid_n, p: a.p + b.paid, bn: a.bn + b.budget_n, b: a.b + b.budget, h: a.h + b.held_n }), { pn: 0, p: 0, bn: 0, b: 0, h: 0 });
     const bk = d.blocked || {}, lf = d.last_free;
-    m.innerHTML = top('รอบเบิก 60/40', d.can_create ? '<div class="row" style="gap:8px"><button type="button" class="btn btn-g" id="pNewFile" title="วางแบบ 30 และแบบ 25 แล้วบันทึกรอบได้ทันที">แบ่ง 60/40 จากไฟล์ (แบบ 25 + 30)</button><button type="button" class="btn" id="pNewF">เตรียมเบิกหมายฟรี</button><button type="button" class="btn" id="pNewP">+ รอบหมายมีเงิน (บัญชี 30)</button><button type="button" class="btn btn-sm" id="pNewC" title="ตรวจแบบ 25 แยกต่างหาก ไม่เปลี่ยนสูตรและลำดับรอบเดิม">ตรวจแบบ 25 (ทางเลือก)</button></div>' : '') +
+    // 0.7.55 ตั้งรอบทางเดียว: แบ่ง 60/40 จากไฟล์ · ทางเดิม (ทะเบียน/ใบเบิก) เก็บไว้เป็นทางสำรองของผู้ดูแลระบบ
+    m.innerHTML = top('รอบเบิก 60/40', d.can_create ? '<div class="row" style="gap:8px;align-items:center"><button type="button" class="btn btn-g" id="pNewFile" title="วางแบบ 30 และแบบ 25 แล้วบันทึกรอบได้ทันที">แบ่ง 60/40 จากไฟล์ (แบบ 25 + 30)</button><button type="button" class="btn" id="pHist">เบิกไปแล้ว / ค้นเลขคดี</button>' +
+      (has('ADMIN') ? '<details class="p-legacy"><summary class="small muted">ทางเดิม (สำรอง · ผู้ดูแลระบบ)</summary><div class="row" style="gap:6px;margin-top:6px"><button type="button" class="btn btn-sm" id="pNewF">เตรียมเบิกหมายฟรี (ทะเบียน)</button><button type="button" class="btn btn-sm" id="pNewP">+ รอบหมายมีเงิน (ทะเบียน · บัญชี 30)</button><button type="button" class="btn btn-sm" id="pNewC">ตั้งรอบจากแบบ 25 (ใบเบิก)</button></div></details>' : '') + '</div>' : '') +
       '<div class="clay panel pinfo">' +
         '<div class="pinfo-r"><span class="pchip pf">งบประมาณ</span><div><b>' + (lf ? 'เบิกหมายฟรีล่าสุด ' + esc(thDate(lf.pay_date)) : 'ยังไม่เคยเบิกหมายฟรีในระบบ') + '</b>' +
           (lf ? '<span class="small muted">' + (lf.cutoff ? ' · ลงข้อมูลถึง ' + esc(thDate(lf.cutoff)) : '') + ' · ' + baht2(lf.total) + '&nbsp;฿</span>' : '') +
@@ -2057,14 +2101,15 @@
           (d.pending_dates.length ? '<div class="pdates">' + d.pending_dates.map((x) => '<button type="button" class="btn btn-sm pdate" data-pd="' + esc(x.pay_date) + '"' + (d.can_create ? '' : ' disabled') + '>' + esc(thDate(x.pay_date)) + ' · ' + num(x.rows) + ' เรื่อง · ' + baht2(x.amount) + '&nbsp;฿' + (x.none ? ' <span class="flag-r">รอยืนยันการจับคู่ ' + num(x.none) + '</span>' : '') + '</button>').join('') + '</div>'
             : '<div class="small muted">ไม่มี — ดาวน์โหลดไฟล์ ' + esc(d.sources.PAY) + ' แล้วนำเข้าที่ "นำเข้าข้อมูล › บัญชีจ่ายเงินหมายมีเงิน"</div>') +
           outsideDatesHtml(d.outside, d.can_cancel) + '</div></div></div>' +
-      '<div class="clay panel"><div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="margin:0">รายการยังไม่เข้ารอบในระบบ</h3>' +
-      '<span class="small muted">ส่งแล้ว ยังไม่เข้ารอบใด · รวม <b>' + baht2(T.p + T.b) + ' ฿</b>' + (d.can_detail ? ' <button type="button" class="btn btn-sm" id="pBl">ดูรายเรื่อง</button>' : '') + '</span></div>' +
+      '<details class="clay panel p-est"><summary class="row" style="justify-content:space-between;align-items:baseline;cursor:pointer"><h3 style="margin:0">ประมาณการจากทะเบียน <span class="small muted">(ไม่ใช่ยอดเบิก)</span></h3>' +
+      '<span class="small muted">ส่งแล้วตามทะเบียน ยังไม่เข้ารอบใด · ประมาณ <b>' + baht2(T.p + T.b) + ' ฿</b> · กดเพื่อดู</span></summary>' +
+      '<p class="tiny muted" style="margin:6px 2px 0">คิดจากทะเบียน 50/42/18 ที่นำเข้า ใช้ติดตามงานเท่านั้น — ยอดเบิกจริงของรอบ 60/40 ใช้ไฟล์แบบ 25/30 ในปุ่ม "แบ่ง 60/40 จากไฟล์"' + (d.can_detail ? ' <button type="button" class="btn btn-sm" id="pBl">ดูรายเรื่อง</button>' : '') + '</p>' +
       '<div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th class="onm">ผู้ส่งหมาย</th><th class="n">หมายเงิน (เรื่อง)</th><th class="n">บาท</th><th class="n">หมายฟรี (เรื่อง)</th><th class="n">บาท</th><th class="n">เคยเลื่อน</th><th class="n">ค้างนานสุด</th></tr></thead><tbody>' +
       (bl.length ? bl.map((b) => '<tr><td class="onm">' + oDot(names, b.officer_id) + esc(oName(names, b.officer_id)) + '</td><td class="n">' + num(b.paid_n) + '</td><td class="n">' + baht2(b.paid) +
         '</td><td class="n">' + num(b.budget_n) + '</td><td class="n">' + baht2(b.budget) + '</td><td class="n">' + (b.held_n ? '<span class="pchip ph">' + num(b.held_n) + '</span>' : '—') + '</td><td class="n">' + num(b.oldest_days) + ' วัน</td></tr>').join('')
         : '<tr><td colspan="7" class="muted small">ไม่มีรายการค้างเบิก</td></tr>') +
       '</tbody><tfoot><tr><td><b>รวม</b></td><td class="n"><b>' + num(T.pn) + '</b></td><td class="n"><b>' + baht2(T.p) + '</b></td><td class="n"><b>' + num(T.bn) + '</b></td><td class="n"><b>' + baht2(T.b) + '</b></td><td class="n"><b>' + num(T.h) + '</b></td><td></td></tr></tfoot></table></div>' +
-      '<p class="tiny muted" style="margin:8px 2px 0">หมายเงิน = ส่งแล้วแต่ยังไม่อยู่ในบัญชีจ่ายเงิน · ยังไม่เข้าเกณฑ์: รอผลการส่ง ' + num(bk.wait || 0) + ' · รอตรวจ ' + num(bk.review || 0) + ' ฉบับ' + (d.closed_n ? ' · ปิด "ไม่เบิก" แล้ว ' + num(d.closed_n) + ' เรื่อง' : '') + '</p></div>' +
+      '<p class="tiny muted" style="margin:8px 2px 0">หมายเงิน = ส่งแล้วแต่ยังไม่อยู่ในบัญชีจ่ายเงิน · ยังไม่เข้าเกณฑ์: รอผลการส่ง ' + num(bk.wait || 0) + ' · รอตรวจ ' + num(bk.review || 0) + ' ฉบับ' + (d.closed_n ? ' · ปิด "ไม่เบิก" แล้ว ' + num(d.closed_n) + ' เรื่อง' : '') + '</p></details>' +
       '<div class="clay panel"><h3>รอบเบิกที่ผ่านมา</h3>' + roundPaySummaryHtml(d.rounds) + (d.rounds.length ? '<div class="tbl-wrap"><table><thead><tr><th>วันที่จ่าย</th><th>ประเภท</th><th class="n">รายการ</th><th class="n">ยังไม่เสนอ</th><th class="n">ยอดรวม</th><th class="n">เศษยกมา</th><th class="n">คนนั่ง</th><th class="n">ได้คนละ</th><th class="n">เศษยกไป</th><th>สถานะ</th><th></th></tr></thead><tbody>' +
         d.rounds.map((r) => '<tr' + (r.status === 'CANCELLED' ? ' class="muted"' : '') + '><td>' + esc(thDate(r.pay_date)) + '</td><td>' + rChip(r.round_type) + (r.from_claim ? ' <span class="pchip pc">ตามใบเบิก</span>' : '') +
           '</td><td class="n">' + num(r.n_items) + '</td><td class="n">' + num(r.n_excluded) + '</td><td class="n"><b>' + baht2(r.total) + '</b></td><td class="n">' + baht2(r.carry_in) + '</td><td class="n">' + num(r.seats) + '</td><td class="n">' + baht2(r.per_seat) + '</td><td class="n">' + baht2(r.carry_out) +
@@ -2072,6 +2117,7 @@
         '</tbody></table></div>' : '<p class="small muted" style="margin:0">ยังไม่มีรอบเบิก</p>') +
       '<p class="tiny muted" style="margin:8px 2px 0">1 รอบ = 1 ประเภท 1 วันที่จ่าย · วันเดียวกันตั้งรอบหมายฟรีก่อน แล้วเศษยกไปรอบหมายเงิน · เศษยกต่อเนื่องตามลำดับวันที่ (ตั้งรอบย้อนหลังให้เรียงจากเก่าไปใหม่)</p></div>';
     if ($('#pNewFile')) $('#pNewFile').addEventListener('click', () => { S.payoutSub = 'file'; go('payout'); });
+    if ($('#pHist')) $('#pHist').addEventListener('click', () => { S.frOpen = { hist: {} }; S.payoutSub = 'file'; go('payout'); });
     if ($('#pNewC')) $('#pNewC').addEventListener('click', () => { S.payoutSub = 'claim'; go('payout'); });
     if ($('#pNewF')) $('#pNewF').addEventListener('click', () => { S.payoutSub = 'new:FREE'; go('payout'); });
     if ($('#pNewP')) $('#pNewP').addEventListener('click', () => { S.payoutSub = 'new:PAID'; go('payout'); });
@@ -2081,7 +2127,8 @@
       b.disabled = true;
       try { await api('ledger_outside', { pay_date: b.dataset.outundo, undo: true }); toast('ยกเลิกแล้ว'); go('payout'); } catch (x) { toast(x.message); b.disabled = false; }
     }));
-    m.querySelectorAll('.pdate').forEach((b) => b.addEventListener('click', () => { S.payoutSub = 'new:PAID:' + b.dataset.pd; go('payout'); }));
+    // 0.7.55 วันที่มีบัญชีจ่ายแล้ว → เปิดหน้าแบ่งจากไฟล์ (ทางเดิมจากทะเบียนเหลือเฉพาะผู้ดูแลระบบในปุ่มสำรอง)
+    m.querySelectorAll('.pdate').forEach((b) => b.addEventListener('click', () => { toast('วางแบบ 30 (และแบบ 25) ที่มีวันที่จ่าย ' + thDate(b.dataset.pd) + ' — ระบบเลือกวันที่ให้อัตโนมัติ'); S.payoutSub = 'file'; go('payout'); }));
     m.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => { S.payoutSub = 'round:' + b.dataset.r; go('payout'); }));
   };
 
@@ -2679,8 +2726,47 @@
   function payoutFile(m) {
     if (!has('NOTICE', 'FINANCE', 'ADMIN')) throw new Error('ไม่มีสิทธิ์');
     if (!window.NoticeFileRound) throw new Error('โหลดหน้าแบ่งจากไฟล์ไม่ครบ กรุณาโหลดหน้าใหม่');
-    return window.NoticeFileRound.mount({ main: m, api: api, date: thDate, toast: toast, ask: askBox,
+    const op = S.frOpen || {}; S.frOpen = null;   // 0.7.55 เปิดแท็บเบิกไปแล้ว/รอบที่ระบุ หรือรับไฟล์ส่งต่อจากหน้า "นำเข้าไฟล์"
+    return window.NoticeFileRound.mount({ main: m, api: api, date: thDate, toast: toast, ask: askBox, hist: op.hist || null, files: op.files || null,
       back: () => { S.payoutSub = 'list'; go('payout'); }, round: (rid) => { S.payoutSub = 'round:' + rid; go('payout'); } });
+  }
+  /* 0.7.55 รายการในรอบ: จัดกลุ่มรายผู้ส่ง (กดเปิด) · ค้นเลขคดี · ส่งออก Excel · รอบจากไฟล์เปิดดูสถานะรายเลขคดีได้ */
+  const FILE_SRC_LABEL = 'ไฟล์ศาล (แบบ 25 / แบบ 30)';
+  const caseKey = (v) => String(v == null ? '' : v).replace(/\s+/g, '').toUpperCase();
+  function roundCasesHtml(inc, names, r) {
+    const by = {}; inc.forEach((it) => { (by[it.officer_id] = by[it.officer_id] || []).push(it); });
+    const ids = Object.keys(by).sort((a, b) => oName(names, a).localeCompare(oName(names, b), 'th'));
+    const row = (it) => '<tr data-case="' + esc(caseKey(it.case_list)) + '"><td>' + esc(it.case_list) + (it.n > 1 ? ' <span class="tiny muted">(' + num(it.n) + ' ฉบับ)</span>' : '') +
+      (it.reason && it.reason !== 'ยังไม่เสนอเบิกจ่าย' ? '<br><span class="tiny ' + (/ไม่พบ|▼/.test(it.reason) ? 'flag-r' : 'flag-up') + '">' + esc(String(it.reason).replace(/^ยังไม่เสนอเบิกจ่าย · /, '')) + '</span>' : '') +
+      '</td><td>' + esc(thDate(it.delivered_date)) + '</td><td class="n">' + baht2(it.amount) + '</td></tr>';
+    return '<div class="pc-tools"><input class="inp" id="pcQ" maxlength="40" placeholder="ค้นเลขคดีในรอบนี้ เช่น ผบ123/2569" aria-label="ค้นเลขคดีในรอบนี้">' +
+      '<button type="button" class="btn btn-sm" id="pcAll">เปิดทั้งหมด</button><button type="button" class="btn btn-sm" id="pcX">ส่งออก Excel</button>' +
+      (r.source_label === FILE_SRC_LABEL ? '<button type="button" class="btn btn-sm btn-g" id="pcFile">ดูรายเลขคดี · สถานะตรงแบบ 25</button>' : '') + '</div>' +
+      '<div id="pcList">' + ids.map((id) => { const L = by[id], t = L.reduce((a, x) => a + Number(x.amount || 0), 0);
+        return '<details class="pc-off"><summary>' + oDot(names, id) + '<b>' + esc(oName(names, id)) + '</b> · ' + num(L.length) + ' รายการ · ' + baht2(t) + '&nbsp;฿</summary>' +
+          '<div class="tbl-wrap"><table><thead><tr><th>เลขคดี</th><th>วันที่</th><th class="n">บาท</th></tr></thead><tbody>' + L.map(row).join('') + '</tbody></table></div></details>'; }).join('') + '</div>' +
+      '<p class="note hidden" id="pcNone">ไม่พบเลขคดีนี้ในรอบ</p>';
+  }
+  function bindRoundCases(m, inc, names, r) {
+    const q = $('#pcQ', m); if (!q) return;
+    q.addEventListener('input', () => {
+      const k = caseKey(q.value); let any = false;
+      m.querySelectorAll('#pcList .pc-off').forEach((dt) => {
+        let hit = 0; dt.querySelectorAll('tr[data-case]').forEach((tr) => { const ok = !k || tr.dataset.case.indexOf(k) >= 0; tr.classList.toggle('hidden', !ok); if (ok) hit++; });
+        dt.classList.toggle('hidden', !hit); dt.open = !!k && hit > 0; if (hit) any = true;
+      });
+      $('#pcNone', m).classList.toggle('hidden', any);
+    });
+    $('#pcAll', m).addEventListener('click', () => { const all = Array.from(m.querySelectorAll('#pcList .pc-off:not(.hidden)')), open = all.some((x) => !x.open); all.forEach((x) => { x.open = open; }); $('#pcAll', m).textContent = open ? 'ปิดทั้งหมด' : 'เปิดทั้งหมด'; });
+    $('#pcX', m).addEventListener('click', () => {
+      if (!window.XLSX) { toast('กำลังโหลดตัวอ่าน Excel กรุณาลองอีกครั้ง'); return; }
+      const aoa = [['ผู้ส่งหมาย', 'เลขคดี', 'จำนวนฉบับ', 'วันที่', 'บาท']];
+      inc.slice().sort((a, b) => oName(names, a.officer_id).localeCompare(oName(names, b.officer_id), 'th')).forEach((it) => aoa.push([oName(names, it.officer_id), it.case_list, it.n || 1, thDate(it.delivered_date), Number(it.amount || 0)]));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), r.round_type === 'FREE' ? 'หมายฟรี' : 'หมายเงิน');
+      const name = 'รอบ' + (r.round_type === 'FREE' ? 'หมายฟรี' : 'หมายเงิน') + '_' + String(r.pay_date).slice(0, 10) + '.xlsx';
+      try { XLSX.writeFile(wb, name); toast('ส่งออกแล้ว ' + name); } catch (e) { toast('ส่งออกไม่สำเร็จ: ' + e.message); }
+    });
+    if ($('#pcFile', m)) $('#pcFile', m).addEventListener('click', () => { S.frOpen = { hist: { type: r.round_type, round_id: r.round_id } }; S.payoutSub = 'file'; go('payout'); });
   }
   async function payoutRound(m, rid) {
     const d = await api('payout_get', { round_id: rid });
@@ -2708,9 +2794,12 @@
       '<div class="clay panel"><h3>ใบแบ่งยอด 60:40 รายผู้ส่ง</h3>' + splitTable(sp, names, { policyTh: r.policy_th, type: r.round_type }) +
       '<p class="tiny muted" style="margin:6px 2px 0">' + (free && r.cutoff_date ? 'หมายที่ลงข้อมูลถึง ' + esc(thDate(r.cutoff_date)) + ' · ' : '') + 'ที่มา: ' + esc(r.source_label || '—') + ' · บันทึกโดย ' + esc(r.created_by) + ' เมื่อ ' + esc(thDate(r.created_at, true)) +
         (r.carry_note ? ' · ' + esc(r.carry_note) : '') + (r.note ? ' · หมายเหตุ: ' + esc(r.note) : '') + '</p></div>' +
-      (d.items.length ? '<div class="clay panel"><h3>รายการที่เบิกในรอบนี้ (' + num(inc.length) + ')</h3><div class="tbl-wrap"><table><thead><tr><th class="onm">ผู้ส่งหมาย</th><th>เลขคดี</th><th>วันที่</th><th class="n">บาท</th></tr></thead><tbody>' + itemRows(inc) + '</tbody></table></div></div>' +
+      (!d.items.length && r.source_label === FILE_SRC_LABEL ? '<div class="clay panel"><h3>รายการที่เบิกในรอบนี้</h3><p class="note">รอบนี้คิดจากไฟล์ศาล (แบบ 25 / แบบ 30) · ดูรายผู้ส่ง รายเลขคดี สถานะตรงแบบ 25 และส่งออก Excel ได้ที่หน้าประวัติรอบจากไฟล์</p><button type="button" class="btn btn-g btn-sm" id="pcFile2">ดูรายเลขคดีของรอบนี้</button></div>' : '') +
+      (d.items.length ? '<div class="clay panel"><h3>รายการที่เบิกในรอบนี้ (' + num(inc.length) + ')</h3>' + roundCasesHtml(inc, names, r) + '</div>' +
         (exc.length ? '<div class="clay panel"><h3>ยังไม่เสนอเบิกจ่าย (' + num(exc.length) + ') — ยกไปรอบหน้า</h3><div class="tbl-wrap"><table><thead><tr><th class="onm">ผู้ส่งหมาย</th><th>เลขคดี</th><th>วันที่</th><th class="n">บาท</th></tr></thead><tbody>' + itemRows(exc) + '</tbody></table></div></div>' : '') : '');
     $('#pBack').addEventListener('click', () => { S.payoutSub = 'list'; go('payout'); });
+    bindRoundCases(m, inc, names, r);
+    if ($('#pcFile2', m)) $('#pcFile2', m).addEventListener('click', () => { S.frOpen = { hist: { type: r.round_type, round_id: r.round_id } }; S.payoutSub = 'file'; go('payout'); });
     if (d.can_payment) { const pay = document.createElement('button'); pay.className='btn btn-sm'; pay.type='button'; pay.textContent='บันทึกหลักฐานจ่ายจริง'; $('.top .row',m).appendChild(pay); pay.onclick=()=>paymentForm(m,r); }
     $('#pPrint').addEventListener('click', () => printPayout(d));
     { const img = document.createElement('button'); img.className = 'btn btn-sm'; img.type = 'button'; img.id = 'pImage'; img.textContent = 'บันทึกเป็นรูป';
@@ -3091,7 +3180,7 @@
   RENDER.regcheck=async m=>{
     if(viewerOnly()){await RENDER.calc(m);return;}
     const imp=has('NOTICE','FINANCE','ADMIN');let seq=0,last=null;const q=s=>m.querySelector(s);
-    m.innerHTML=top('ตรวจสอบการเบิกจ่าย')+'<section class="clay panel rcq-panel" aria-labelledby="rqH"><div class="rcq-head"><h3 id="rqH">ยอดหมายฟรี · ปีงบประมาณ <span id="rqFyTxt"></span></h3><form id="rqForm" class="rcq-form"><label>ปีงบประมาณ<input id="rqFy" class="inp year-input" inputmode="numeric" maxlength="4" required></label><button class="btn btn-sm btn-g">แสดง</button></form></div><div id="rqCards" class="rcq-cards" aria-live="polite"></div><p class="tiny muted">คำนวณจากหมายที่นำเข้าและรอบเบิกในระบบ ไม่ต้องกรอกงบประมาณที่ได้รับ · ยอดรวมกลุ่มนับครั้งเดียว · บัญชีรอเชื่อมทะเบียนแสดงแยก ไม่หักหรือบวกเป็นยอดค้าง</p></section><section class="clay panel" aria-labelledby="rqQH"><h3 id="rqQH">งานที่ต้องตรวจ</h3><div id="rqQueue" class="rcq-list" aria-live="polite"></div></section><div id="rqOpen"></div><details class="clay panel reg-tools"><summary>เครื่องมือเพิ่มเติม</summary><div class="row">'+'<button type="button" class="btn btn-sm" data-rq-go="reports">รายงานรวม</button>'+'<button type="button" class="btn btn-sm" data-rq-go="calc">ยอดอ้างอิงรายผู้ส่ง</button><button type="button" class="btn btn-sm" data-rq-go="payout">รอบเบิก 60/40</button></div></details>';
+    m.innerHTML=top('ตรวจสอบการเบิกจ่าย')+'<p class="note">คิวตรวจหน้านี้เป็นการกระทบยอดทะเบียน (แบบ 50/42/18) · <b>ไม่กระทบยอดแบ่ง 60/40 ตามไฟล์ศาล</b> ซึ่งคิดจากแบบ 25 / แบบ 30 ที่เมนู "การเงิน 60/40"</p><section class="clay panel rcq-panel" aria-labelledby="rqH"><div class="rcq-head"><h3 id="rqH">ยอดหมายฟรี · ปีงบประมาณ <span id="rqFyTxt"></span></h3><form id="rqForm" class="rcq-form"><label>ปีงบประมาณ<input id="rqFy" class="inp year-input" inputmode="numeric" maxlength="4" required></label><button class="btn btn-sm btn-g">แสดง</button></form></div><div id="rqCards" class="rcq-cards" aria-live="polite"></div><p class="tiny muted">คำนวณจากหมายที่นำเข้าและรอบเบิกในระบบ ไม่ต้องกรอกงบประมาณที่ได้รับ · ยอดรวมกลุ่มนับครั้งเดียว · บัญชีรอเชื่อมทะเบียนแสดงแยก ไม่หักหรือบวกเป็นยอดค้าง</p></section><section class="clay panel" aria-labelledby="rqQH"><h3 id="rqQH">งานที่ต้องตรวจ</h3><div id="rqQueue" class="rcq-list" aria-live="polite"></div></section><div id="rqOpen"></div><details class="clay panel reg-tools"><summary>เครื่องมือเพิ่มเติม</summary><div class="row">'+'<button type="button" class="btn btn-sm" data-rq-go="reports">รายงานรวม</button>'+'<button type="button" class="btn btn-sm" data-rq-go="calc">ยอดอ้างอิงรายผู้ส่ง</button><button type="button" class="btn btn-sm" data-rq-go="payout">รอบเบิก 60/40</button></div></details>';
     q('#rqFy').value=S.fy||thaiFyNow();
     m.querySelectorAll('[data-rq-go]').forEach(b=>b.onclick=()=>go(b.dataset.rqGo));
     const settle=p=>p.then(v=>({ok:true,v}),e=>({ok:false,e}));
@@ -3409,10 +3498,73 @@
     const type=S.financeType||'BUDGET';S.financeType='';
     return NoticeFinance.mount(Object.assign(financeOptions(m),{mode:'groups',payType:type}));
   };
+  /* 0.7.55 รวมเครื่องมือทุกหน้าที่ไม่ได้อยู่ในเมนูหลัก จัดเป็นกลุ่ม · หน้าเดิมยังเปิดได้ครบ */
   RENDER.adminhub=async m=>{
-    const links=(has('NOTICE','FINANCE','ADMIN')?[['import','นำเข้าทะเบียนและบัญชีจ่าย','แบบ 50 / 42 / 18 / 30 · ใช้ขั้นตอนนำเข้าเดิม'],['claim25','ตรวจแบบ 25','ตรวจยอดและจับคู่ก่อนจัดรอบ'],['review','รายการนำเข้าที่ต้องตรวจ','ตรวจสาเหตุและแก้เฉพาะรายการ'],['changes','รายการปรับปรุง','ตรวจการเปลี่ยนข้อมูลที่ล็อกแล้ว'],['history','ประวัติการนำเข้า','ตรวจไฟล์และผลการนำเข้าแต่ละครั้ง']]:[]).concat([['settings','ตั้งค่าและข้อมูลอ้างอิง','ปีงบประมาณ อัตรา และข้อมูลระบบ'],['officers','ผู้ส่งหมายและอัตรา','ตรวจข้อมูลเจ้าพนักงานและพื้นที่']]).concat(has('ADMIN')?[['users','ผู้ใช้และสิทธิ์','จัดการตามสิทธิ์แอดมินเดิม'],['audit','ประวัติการใช้งาน','ตรวจสอบการทำรายการในระบบ']]:[]);
-    m.innerHTML=top(has('ADMIN')?'งานแอดมิน · นำเข้าและตั้งค่า':'ข้อมูลและเครื่องมือ')+'<p class="note g">'+esc(PRIVACY_TH)+' · ตัดชื่อด้วยเครื่องมือเดิมก่อนนำเข้าทุกครั้ง</p><div class="fv-two">'+links.map(([id,label,desc])=>'<section class="clay panel"><h3>'+esc(label)+'</h3><p>'+esc(desc)+'</p><button type="button" class="btn btn-g" data-admin-go="'+id+'">เปิดงาน</button></section>').join('')+'</div>';
+    const imp=importer(),v=viewerOnly(),A=has('ADMIN');
+    const groups=[
+      ['ติดตามหมาย (ทะเบียน)','ไม่กระทบยอดแบ่ง 60/40',(imp?[['import','นำเข้าทะเบียนและบัญชีจ่าย','แบบ 50 / 42 / 36 / 18 / 30 · ขั้นตอนนำเข้าเดิม']]:[]).concat(v?[]:[['overview','ทะเบียนหมาย','ค้นและตรวจหมายรายเรื่องในทะเบียน']]).concat(imp?[['review','รายการนำเข้าที่ต้องตรวจ','ตรวจสาเหตุและแก้เฉพาะรายการ'],['changes','รายการปรับปรุง','ตรวจการเปลี่ยนข้อมูลที่ล็อกแล้ว'],['history','ประวัติการนำเข้า','ตรวจไฟล์และผลการนำเข้าแต่ละครั้ง']]:[])],
+      ['การเงิน · ตรวจเพิ่มเติม','งานหลักอยู่ที่เมนู "การเงิน 60/40"',(v?[]:[['financial','ตรวจกลุ่มและเลขคดี','จับกลุ่มหมายฟรี/หมายเงินจากทะเบียน'],['regcheck','ตรวจสอบการเบิกจ่าย','คิวกระทบยอดทะเบียนกับบัญชีจ่าย'],['workbench','ตรวจหลักฐานและส่วนต่าง','หลักฐานรายรอบและส่วนต่าง']]).concat(imp?[['claim25','ตรวจแบบ 25 (ทางเดิม)','ตรวจยอดและจับคู่ตามใบเบิก']]:[]).concat([['reports','รายงานรวม','รายงานสรุปการเงิน'],['stats','สถิติเดิม','หน้าสถิติรุ่นก่อน']])],
+      ['ตั้งค่าและสิทธิ์','',[['settings','ตั้งค่าและข้อมูลอ้างอิง','ปีงบประมาณ อัตรา และข้อมูลระบบ']].concat(A?[['officers','ผู้ส่งหมายและอัตรา','ข้อมูลเจ้าพนักงานและพื้นที่ (ผู้ดูแลระบบ)'],['users','ผู้ใช้และสิทธิ์','จัดการผู้ใช้ (ผู้ดูแลระบบ)'],['audit','ประวัติการใช้งาน','ตรวจการทำรายการในระบบ (ผู้ดูแลระบบ)']]:[])]
+    ].filter(g=>g[2].length);
+    m.innerHTML=top(A?'เครื่องมือ · แอดมิน':'เครื่องมือ')+'<p class="note g">'+esc(PRIVACY_TH)+'</p>'+groups.map(([h,sub,L])=>'<section class="clay panel hub-g"><h3>'+esc(h)+(sub?' <span class="tiny muted">· '+esc(sub)+'</span>':'')+'</h3><div class="hub-list">'+
+      L.map(([id,label,desc])=>'<button type="button" class="hub-item" data-admin-go="'+id+'"><b>'+esc(label)+'</b><span>'+esc(desc)+'</span></button>').join('')+'</div></section>').join('');
     m.querySelectorAll('[data-admin-go]').forEach(b=>b.onclick=()=>go(b.dataset.adminGo));
+  };
+
+  /* 0.7.55 (ค) นำเข้าไฟล์ประจำสัปดาห์: วางทุกไฟล์จุดเดียว ระบบแยกให้เอง
+     50 / 42 / 36 / 18 → ทะเบียน (ติดตามหมาย) · 25 → แบ่ง 60/40 · 30 → ทั้งสองทาง (ทะเบียนใช้บัญชีจ่าย + 60/40 ใช้ยอดเงิน)
+     หน้านี้อ่านหัวตารางในเครื่องเท่านั้น ไม่ส่งข้อมูลใดไปเซิร์ฟเวอร์ — การนำเข้าจริงทำในหน้าปลายทางตามขั้นตอนเดิม */
+  const WK = { rows: [], sentR: false, sentF: false };
+  const WK_TH = { ISSUE: 'แบบ 50 · จ่ายหมาย', RESULT: 'แบบ 42 · ผลหมาย', INHAND: 'แบบ 36 · หมายในมือ', FREE18: 'แบบ 18 · หมายฟรี', PAY: 'แบบ 30 · บัญชีจ่ายหมายมีเงิน', F25: 'แบบ 25 · ใบเสร็จจ่ายออก' };
+  async function wkClassify(f) {
+    const buf = await f.arrayBuffer(), wb = XLSX.read(buf, { type: 'array', cellDates: false });
+    const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+    const fk = window.NoticeFileRound && NoticeFileRound._kindOf ? NoticeFileRound._kindOf(aoa) : '';
+    if (fk === '25') return { kind: 'F25', reg: false, fin: true };
+    const k = detectImportKind(aoa);
+    if (k === 'PAY' || fk === '30') return { kind: 'PAY', reg: true, fin: true };
+    if (k) return { kind: k, reg: true, fin: false };
+    return { kind: '', reg: false, fin: false };
+  }
+  RENDER.weekly = async (m) => {
+    if (!importer()) throw new Error('ไม่มีสิทธิ์นำเข้าไฟล์');
+    m.innerHTML = top('นำเข้าไฟล์ประจำสัปดาห์') + '<p class="privacy-note">🔒 ' + esc(PRIVACY_TH) + '</p>' +
+      '<section class="clay panel"><h3>วางไฟล์ทุกชนิดที่นี่ที่เดียว</h3><p class="small muted" style="margin:-4px 2px 10px">ระบบดูหัวตารางแล้วแยกให้เอง · ยังไม่บันทึกอะไรจนกว่าจะกดยืนยันในหน้าปลายทาง</p>' +
+      '<label class="drop sunk" id="wkDrop"><input type="file" id="wkIn" accept=".xlsx,.xls,.csv" class="sr" multiple><b>แตะเพื่อเลือกไฟล์ หรือลากมาวางพร้อมกัน</b><span class="small muted">แบบ 50 · 42 · 36 · 18 · 30 · 25</span></label>' +
+      '<div id="wkList"></div></section><div id="wkLanes"></div>';
+    const paint = () => {
+      const R = WK.rows.filter((x) => x.reg), F = WK.rows.filter((x) => x.fin), bad = WK.rows.filter((x) => !x.kind);
+      $('#wkList', m).innerHTML = WK.rows.length ? '<div class="tbl-wrap"><table class="wk-tbl"><thead><tr><th>ไฟล์</th><th>ชนิด</th><th>ส่งไปที่</th></tr></thead><tbody>' + WK.rows.map((x) =>
+        '<tr><td class="wk-f">' + esc(x.name) + '</td><td>' + (x.kind ? esc(WK_TH[x.kind]) : '<span class="flag-r">' + esc(x.err || 'ไม่รู้จักชนิดไฟล์') + '</span>') + '</td><td>' +
+        (x.reg ? '<span class="pill g">ติดตามหมาย</span> ' : '') + (x.fin ? '<span class="pill">การเงิน 60/40</span>' : '') + (!x.kind ? '—' : '') + '</td></tr>').join('') + '</tbody></table></div>' +
+        (bad.length ? '<p class="note r">มี ' + num(bad.length) + ' ไฟล์ที่ไม่รู้จัก — ตรวจว่าเป็นไฟล์จากระบบงานหมายตามแบบที่รองรับ</p>' : '') +
+        '<div class="row" style="margin-top:8px"><button type="button" class="btn btn-sm" id="wkClear">ล้างรายการ</button></div>' : '';
+      $('#wkLanes', m).innerHTML = WK.rows.length ? '<div class="fv-two wk-lanes">' +
+        '<section class="clay panel wk-lane' + (WK.sentR ? ' done' : '') + '"><h3>① ติดตามหมาย · ทะเบียน</h3><p class="small">' + (R.length ? num(R.length) + ' ไฟล์ · ' + esc(R.map((x) => WK_TH[x.kind].split(' · ')[0]).join(', ')) : 'ไม่มีไฟล์ทะเบียน') + '</p>' +
+          '<p class="tiny muted">ใช้กับหมายในมือ 14 วัน และสถิติ · ไม่กระทบยอดแบ่ง 60/40</p>' + (R.length ? '<button type="button" class="btn btn-g" id="wkReg">' + (WK.sentR ? 'เปิดอีกครั้ง' : 'นำเข้าทะเบียน ' + num(R.length) + ' ไฟล์') + ' →</button>' : '') + (WK.sentR ? '<p class="tiny g">ส่งไปหน้านำเข้าแล้ว</p>' : '') + '</section>' +
+        '<section class="clay panel wk-lane' + (WK.sentF ? ' done' : '') + '"><h3>② การเงิน · แบ่ง 60/40</h3><p class="small">' + (F.length ? num(F.length) + ' ไฟล์ · ' + esc(F.map((x) => WK_TH[x.kind].split(' · ')[0]).join(', ')) : 'ไม่มีแบบ 25 / แบบ 30') + '</p>' +
+          '<p class="tiny muted">แบบ 30 = หมายเงิน · แบบ 25 = หมายฟรี (ใบเสร็จจ่ายออก) · ตรวจรายเลขคดีก่อนบันทึกรอบ</p>' + (F.length ? '<button type="button" class="btn btn-g" id="wkFin">' + (WK.sentF ? 'เปิดอีกครั้ง' : 'ตรวจแบ่ง 60/40') + ' →</button>' : '') + (WK.sentF ? '<p class="tiny g">ส่งไปหน้ารอบเบิก 60/40 แล้ว</p>' : '') + '</section></div>' +
+        (R.some((x) => x.fin) ? '<p class="note">แบบ 30 ใช้ทั้งสองทาง: แนะนำนำเข้าทะเบียน (①) ก่อน แล้วจึงตรวจ 60/40 (②) — ยอดเงิน 60/40 คิดจากไฟล์โดยตรง ไม่ขึ้นกับลำดับ</p>' : '') : '';
+      if ($('#wkClear', m)) $('#wkClear', m).onclick = () => { WK.rows = []; WK.sentR = WK.sentF = false; paint(); };
+      if ($('#wkReg', m)) $('#wkReg', m).onclick = () => { WK.sentR = true; S.regFiles = R.map((x) => x.file); go('import'); };
+      if ($('#wkFin', m)) $('#wkFin', m).onclick = () => { WK.sentF = true; S.frOpen = { files: F.map((x) => x.file) }; S.payoutSub = 'file'; go('payout'); };
+    };
+    const take = async (files) => {
+      if (!window.XLSX) { toast('กำลังโหลดตัวอ่าน Excel กรุณาลองอีกครั้ง'); return; }
+      $('#wkList', m).innerHTML = '<p class="small"><span class="spin"></span> กำลังอ่านหัวตาราง ' + num(files.length) + ' ไฟล์…</p>';
+      for (const f of files) {
+        const at = WK.rows.findIndex((x) => x.name === f.name); if (at >= 0) WK.rows.splice(at, 1);
+        let c; try { c = await wkClassify(f); } catch (e) { c = { kind: '', reg: false, fin: false, err: 'อ่านไฟล์ไม่ได้: ' + e.message }; }
+        WK.rows.push(Object.assign({ name: f.name, file: f }, c));
+      }
+      WK.sentR = WK.sentF = false; paint();
+    };
+    const drop = $('#wkDrop', m);
+    $('#wkIn', m).addEventListener('change', (e) => { if (e.target.files.length) take(Array.from(e.target.files)); e.target.value = ''; });
+    ['dragover', 'dragenter'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+    drop.addEventListener('drop', (e) => e.dataTransfer.files.length && take(Array.from(e.dataTransfer.files)));
+    paint();
   };
 
   // ข้อความที่เติมทีหลัง (ผลค้น รายการรอยืนยัน หน่วยเบิก ตัวเลขวิ่ง) ก็จัดตัดบรรทัดด้วย

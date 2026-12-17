@@ -35,3 +35,19 @@
 .fr-ver{display:flex;flex-wrap:wrap;gap:4px}.fr-ok,.fr-sp,.fr-ng,.fr-old{display:inline-block;padding:2px 8px;border-radius:9px;font-size:12.5px;line-height:1.5;font-weight:600;white-space:nowrap}
 .fr-ok{background:#def0e4;color:#195335}.fr-sp{background:#e3eefa;color:#1d4b7a}.fr-ng{background:#fae1df;color:#972e2e}.fr-old{background:#fff0c5;color:#77520b}
 .fr-split{margin-top:10px}
+/* 0.7.55 แท็บประเภท · ตารางรายคนกดดูเลขคดี · ตัวกรอง/ค้นหา · ปุ่มเบิก/หักออก */
+.fr-ttabs{width:100%;box-sizing:border-box}.fr-ttabs button{flex:1;text-align:left;line-height:1.35}.fr-ttabs button small{font-weight:500;opacity:.85}.fr-ttabs button.on .fr-ok,.fr-ttabs button.on .fr-ng{box-shadow:0 0 0 1px rgba(255,255,255,.6)}
+.fr-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 10px}.fr-chips{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto}.fr-find{flex:0 1 260px;min-width:0}
+.fr-tog{border:0;background:none;font:inherit;font-weight:700;color:#1f4e38;cursor:pointer;padding:6px 2px;min-height:40px;text-align:left}.fr-tog i{font-style:normal;display:inline-block;width:1em;color:#2e6b4f}
+.fr-tog:hover,.fr-tog:focus-visible{text-decoration:underline}.fr-orow.on td{background:#f1f7f3}
+.fr-crow>td{padding:0 0 10px 18px!important;background:#f7fbf8}.fr-cases table{min-width:0!important;width:100%;font-size:.95em}.fr-cases th{background:#eaf3ed}
+.fr-keep{display:inline-block;padding:2px 8px;border-radius:9px;font-size:12.5px;font-weight:600;background:#e7ecf8;color:#2b3f73;white-space:nowrap}
+.fr-drop{display:inline-block;padding:2px 8px;border-radius:9px;font-size:12.5px;font-weight:700;background:#5c2525;color:#fff;white-space:nowrap}
+.fr-dropped td{color:#8a6f6f}.fr-dropped td b,.fr-dropped td.n{text-decoration:line-through}
+.fr-decided td{background:#f6f8fd}
+.fr-dec{display:inline-flex;gap:6px;flex-wrap:nowrap;vertical-align:middle}.fr-dec .btn{min-height:36px;padding:6px 12px}
+.btn.btn-danger{background:#a33a3a;color:#fff;border-color:#a33a3a}
+.fr-split>summary{cursor:pointer;list-style:none;margin:0}.fr-split>summary::-webkit-details-marker{display:none}
+.fr-info{margin-top:6px}.fr-info summary{cursor:pointer;padding:4px 0}
+@media(max-width:560px){.fr-find{flex-basis:100%}.fr-ttabs{flex-direction:column}.fr-otbl{min-width:0!important}.fr-otbl thead{display:none}.fr-otbl,.fr-otbl tbody,.fr-otbl tfoot{display:block;width:100%}.fr-otbl tr{display:block;border-bottom:1px solid rgba(0,0,0,.08);padding:6px 2px}.fr-otbl td{display:flex;justify-content:space-between;gap:10px;padding:2px 6px;border:0;text-align:right}.fr-otbl td::before{content:attr(data-l);color:#5b6b63;font-size:.9em;text-align:left}.fr-otbl tfoot td::before{content:none}.fr-otbl td[data-l="ผู้ส่งหมาย"]::before{content:none}
+ .fr-crow>td{display:block!important;padding:0 0 8px!important}.fr-crow>td::before{content:none!important}.fr-cases .tbl-wrap,.fr-cases{overflow:visible}.fr-cases table,.fr-cases tbody{display:block}.fr-cases thead{display:none}.fr-cases tr{display:block;padding:6px 4px;border-bottom:1px dashed rgba(0,0,0,.1)}.fr-cases td{display:flex;justify-content:space-between;gap:10px;padding:2px 6px;border:0;text-align:right}.fr-cases td::before{content:attr(data-l);color:#5b6b63;font-size:.9em;text-align:left}.fr-cases td[data-l="สถานะ"]{flex-wrap:wrap}}

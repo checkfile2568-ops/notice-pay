@@ -2,7 +2,9 @@
  * อ่านไฟล์ในเครื่อง ส่งเฉพาะ รหัสผู้ส่ง · วันที่ · ยอด (ไม่ส่งชื่อคู่ความ/เลขคดี) · เซิร์ฟเวอร์คำนวณและตรวจซ้ำทุกครั้ง
  * 0.7.54: ขั้นตอน ① นำเข้า ② ประมวลผล ③ ตรวจเบิกซ้ำ ④ บันทึกรอบ + แท็บ "เบิกไปแล้ว" (หมายศาล/หมายเงิน)
  *   ตรวจซ้ำด้วยรหัส ck = SHA-256 ของเลขคดี และ R1 ของผู้รับ (คำนวณในเครื่อง) — เลขคดี/ชื่อจริงไม่ออกจากเครื่อง
- *   ตรวจยอดกับแบบ 25: รหัสเลขที่ใบเสร็จ (rk) ของแบบ 30 + รายการใบเสร็จ/ยอด (rc) ของแบบ 25 — เลขใบเสร็จจริงแสดงในเครื่องเท่านั้น */
+ *   ตรวจยอดกับแบบ 25: รหัสเลขที่ใบเสร็จ (rk) ของแบบ 30 + รายการใบเสร็จ/ยอด (rc) ของแบบ 25 — เลขใบเสร็จจริงแสดงในเครื่องเท่านั้น
+ * 0.7.55: แท็บหมายฟรี | หมายเงิน · กดชื่อผู้ส่งเพื่อดูเลขคดีพร้อมป้ายสถานะ · ตัวกรอง/ค้นเลขคดี · ปุ่ม "เบิก / หักออก" รายแถว
+ *   (เซิร์ฟเวอร์คำนวณใหม่ทุกครั้ง) · ส่งออก Excel ในเครื่อง · รอบที่บันทึกแล้วดูสถานะ/ค้น/ส่งออกได้ · รับไฟล์ส่งต่อจากหน้า "นำเข้าไฟล์" */
 (function(){'use strict';
  const h=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const MON={'ม.ค.':1,'ก.พ.':2,'มี.ค.':3,'เม.ย.':4,'พ.ค.':5,'มิ.ย.':6,'ก.ค.':7,'ส.ค.':8,'ก.ย.':9,'ต.ค.':10,'พ.ย.':11,'ธ.ค.':12};
@@ -86,7 +88,9 @@
   const m=o.main,$=s=>m.querySelector(s);
   let names={};try{names=JSON.parse(localStorage.getItem(MAP_KEY)||'{}')||{};}catch(e){names={};}
   const F={f30:null,f25:null},errs=[];let init=null,adj=[],last=null,ticket=0,timer=null,saved=null,tab='new';
-  const H={type:'FREE',fy:'',round:null,q:''};
+  const H={type:'FREE',fy:'',round:null,q:'',rq:''};
+  const dec={FREE:{},PAID:{}},V={type:'',filter:'ALL',q:'',open:{}};   // 0.7.55 การตัดสิน "เบิก/หักออก" รายแถว · มุมมองตาราง
+  const decList=()=>['FREE','PAID'].flatMap(t=>Object.keys(dec[t]).map(i=>({round_type:t,i:Number(i),act:dec[t][i]})));
   const offName=id=>{const x=(init&&init.officers||[]).find(a=>a.officer_id===id);return x?x.name:id;};
   function officerOf(raw){
    const r=String(raw||'').replace(/\s+/g,' ').trim();if(names[r])return names[r];
@@ -122,13 +126,13 @@
 
   async function addFiles(list){
    if(!window.XLSX){o.toast('กำลังโหลดตัวอ่าน Excel กรุณาลองอีกครั้ง');return;}
-   saved=null;
+   saved=null;dec.FREE={};dec.PAID={};V.open={};V.filter='ALL';V.q='';
    for(const f of list){
     const at=errs.findIndex(e=>e.name===f.name);if(at>=0)errs.splice(at,1);
     try{
      const buf=await f.arrayBuffer(),wb=XLSX.read(buf,{type:'array',cellDates:true});
      const aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''});
-     const k=kindOf(aoa);if(!k)throw new Error(f.name+': ไม่ใช่แบบ 30 หรือแบบ 25 (แบบอื่นไม่ใช้คิดเงินรอบนี้)');
+     const k=kindOf(aoa);if(!k)throw new Error(f.name+': ไม่ใช่แบบ 30 หรือแบบ 25 — แบบ 50 / 42 / 36 / 18 ให้ใช้เมนู "นำเข้าไฟล์" (ส่งเข้าทะเบียนให้อัตโนมัติ)');
      const p=k==='30'?parse30(aoa,f.name):parse25(aoa,f.name);p.digest=await digest(buf);F['f'+k]=p;
     }catch(e){errs.push({name:f.name,msg:e.message});}
    }
@@ -184,7 +188,7 @@
   const keyOut=r=>r.ck&&r.pk?{ck:r.ck,pk:r.pk}:{};
   const rkOut=r=>r.rk?{rk:r.rk}:{};
   function payload(){
-   const t=types(),body={pay_date:payDate(),types:t,seats:Number($('#frN').value),adjustments:adj};
+   const t=types(),body={pay_date:payDate(),types:t,seats:Number($('#frN').value),adjustments:adj,decisions:decList().filter(x=>t.includes(x.round_type))};
    if(t.includes('FREE')){body.free_from=$('#frFrom').value;body.free_to=$('#frTo').value;}
    if(t.includes('PAID')&&F.f30){const dec={};F.f30.secs.forEach(s=>{const id=officerOf(s.raw);dec[id]=(dec[id]||0)+s.total;});
     body.f30={digest:F.f30.digest,rows:F.f30.rows.map(r=>Object.assign({officer_id:officerOf(r.raw),date:r.date,amount:amt(r.c)},keyOut(r),rkOut(r))),declared:Object.keys(dec).map(k=>({officer_id:k,amount:amt(dec[k])}))};}
@@ -212,59 +216,145 @@
    if(v.n_dup)b.push('<span class="fr-ng">⚠ ต้องตรวจ '+v.n_dup+'</span>');
    return '<span class="fr-ver">'+b.join(' ')+'</span>';
   }
-  function roundHtml(r,d){
-   const sp=r.split,ty=r.round_type==='FREE';
-   return '<section class="clay panel fr-round"><h3>'+h(ty?'หมายศาล (เงินนอกงบประมาณ ตามแบบ 25)':'หมายเงิน (ตามแบบ 30)')+' · จ่ายวันที่ '+h(o.date(d.pay_date))+'</h3>'+
-    '<p class="tiny muted" style="margin:0 0 6px">'+(ty?'ลงข้อมูล '+h(o.date(r.free_from))+' – '+h(o.date(r.free_to))+' · ':'')+r.n_rows+' รายการจากไฟล์'+(r.carry_from?' · เศษยกมาจากรอบ '+h(r.carry_from.round_id):'')+'</p>'+
-    '<div class="tbl-wrap"><table><thead><tr><th>ผู้ส่งหมาย</th><th class="n">หมาย</th><th class="n">ยอดรวม</th><th class="n">60%</th><th class="n">40%</th><th>ตรวจยอด / เบิกซ้ำ</th></tr></thead><tbody>'+
-    sp.lines.map(l=>'<tr><td>'+h(((d.names||{})[l.officer_id]||{}).name||l.officer_id)+'</td><td class="n">'+(ty?l.n_budget:l.n_paid)+'</td><td class="n">'+money(l.total_c)+'</td><td class="n"><b>'+money(l.c60)+'</b></td><td class="n">'+money(l.c40)+'</td><td>'+verCell(r,(r.verify||[]).find(v=>v.officer_id===l.officer_id))+'</td></tr>').join('')+
-    '</tbody><tfoot><tr><td><b>รวม</b></td><td class="n"></td><td class="n"><b>'+money(sp.total_c)+'</b></td><td class="n"><b>'+money(sp.c60)+'</b></td><td class="n"><b>'+money(sp.pool40_c)+'</b></td><td>'+verCell(r,sumVer(r.verify||[]))+'</td></tr></tfoot></table></div>'+
-    '<div class="fr-sum"><div><span>40% รวม</span><b>'+money(sp.pool40_c)+'</b></div><div><span>เศษยกมา</span><b>'+money(sp.carry_in_c)+'</b></div><div><span>รวมแบ่ง</span><b>'+money(sp.pool_c)+'</b></div><div><span>คนนั่ง</span><b>'+sp.seats+'</b></div><div class="fr-big"><span>ได้คนละ</span><b>'+money(sp.per_seat_c)+'</b></div><div><span>จ่ายแบ่ง</span><b>'+money(sp.paid_out_c)+'</b></div><div><span>เศษยกไป</span><b>'+money(sp.carry_out_c)+'</b></div></div></section>';
+  /* 0.7.55 สถานะรายเลขคดี (คำนวณในเครื่องจากผลเซิร์ฟเวอร์: picked_i · dups · splits · matched_i) */
+  const ST={DUP:['fr-ng','⚠ ต้องตรวจ'],KEEP:['fr-keep','ตรวจแล้ว · เบิก'],DROP:['fr-drop','หักออก'],SPLIT:['fr-sp','หลายใบเสร็จ ✓'],OK25:['fr-ok','✓ ตรงแบบ 25'],OK:['fr-ok','✓ ไม่ซ้ำ'],NO25:['fr-old','ไม่พบในแบบ 25'],NONE:['fr-ok','✓ ไม่ซ้ำ · ไม่ได้เทียบแบบ 25'],NOKEY:['fr-old','ตรวจซ้ำไม่ได้']};
+  const CAT={DUP:'CHK',KEEP:'CHK',DROP:'CHK',SPLIT:'SPLIT',NO25:'NO25',NONE:'OK',NOKEY:'NO25',OK25:'OK',OK:'OK'};
+  const chip=st=>'<span class="'+ST[st][0]+'">'+ST[st][1]+'</span>';
+  const srcRows=t=>t==='PAID'?(F.f30||{}).rows||[]:(F.f25||{}).rows||[];
+  function caseRows(r){
+   const src=srcRows(r.round_type),dups={},sp=new Set(),mt=new Set(r.matched_i||[]);
+   (r.dups||[]).forEach(x=>{dups[x.i]=x;});(r.splits||[]).forEach(x=>x.rows.forEach(i=>sp.add(i)));
+   return (r.picked_i||[]).map(i=>{const row=src[i]||{},x=dups[i];let st;
+    if(x)st=x.act==='DROP'?'DROP':x.act==='KEEP'?'KEEP':'DUP';
+    else if(sp.has(i))st='SPLIT';else if(mt.has(i))st='OK25';else if(!row.ck)st='NOKEY';
+    else st=r.round_type==='PAID'?(r.f25_checked?'NO25':'NONE'):'OK';
+    return {i,row,off:officerOf(row.raw),st,dup:x||null};});
   }
-  /* ③ ตรวจเบิกซ้ำ — เลขคดี/เลขใบเสร็จแสดงจากไฟล์ในเครื่อง (ไม่ได้ส่งไปเซิร์ฟเวอร์) */
   const WHY={SAME_RECEIPT:'ใบเสร็จเดียวกันจ่ายซ้ำในไฟล์นี้',PRIOR_SAME_RECEIPT:'ใบเสร็จนี้เคยเบิกแล้ว',PRIOR:'หมายนี้เคยเบิกแล้ว',TWIN:'ซ้ำในไฟล์นี้ (ไม่มีเลขใบเสร็จให้ตรวจ)',SPLIT_UNVERIFIED:'หลายใบเสร็จ แต่ไม่ตรง/ไม่พบในแบบ 25'};
   function rcpt(row,payDate){
    if(!row||!row.rn)return '';
    const old=row.rd&&fyOf(row.rd)<fyOf(payDate);
    return h(row.rn)+' ('+money(row.c)+')'+(row.rd?' <span class="tiny muted">รับเงิน '+h(o.date(row.rd))+'</span>':'')+(old?' <span class="fr-old">เงินวางปีงบ '+fyOf(row.rd)+'</span>':'');
   }
-  function dupHtml(d){
-   const src=t=>t==='PAID'?(F.f30||{}).rows||[]:(F.f25||{}).rows||[];
-   const off=id=>h(((d.names||{})[id]||{}).name||id);
-   const parts=d.rounds.map(r=>{
-    const rows=src(r.round_type),lab=r.round_type==='PAID'?'หมายเงิน':'หมายศาล',checked=r.n_rows-(r.unkeyed||0),sv=sumVer(r.verify||[]);
-    const auto=r.round_type==='PAID'?(r.f25_checked?' · ตรงแบบ 25 อัตโนมัติ '+sv.n_match+'/'+sv.n_rows:' · ไม่ได้เทียบแบบ 25'):'';
-    let html='';
-    if(!r.dups||!r.dups.length)html+='<p class="note g">✓ '+lab+': ไม่พบรายการเบิกซ้ำ (ตรวจ '+checked+' รายการ'+(r.unkeyed?' · ตรวจไม่ได้ '+r.unkeyed:'')+auto+')</p>';
-    else html+='<div class="fr-dup"><p class="note r"><b>'+lab+': ต้องตรวจ '+r.dups.length+' รายการ</b>'+h(auto)+'</p><div class="tbl-wrap"><table><thead><tr><th>เลขคดี</th><th>ผู้ส่งหมาย</th><th>วันที่</th><th class="n">ยอด</th><th>เหตุที่ต้องตรวจ</th></tr></thead><tbody>'+
-     r.dups.map(x=>{const row=rows[x.i]||{};return '<tr><td data-l="เลขคดี"><b>'+h(row.cs||x.case_no||('แถวที่ '+(x.i+1)))+'</b>'+(row.rn?'<br><span class="tiny muted">ใบเสร็จ '+h(row.rn)+'</span>':'')+'</td><td data-l="ผู้ส่งหมาย">'+off(x.officer_id)+'</td><td data-l="วันที่">'+h(o.date(x.date))+'</td><td class="n" data-l="ยอด">'+money(x.amount_c)+'</td><td data-l="เหตุ"><b>'+h(WHY[x.reason]||'อาจเบิกซ้ำ')+'</b>'+
-      (x.prior.length?'<br>'+x.prior.map(p=>'รอบ '+h(o.date(p.pay_date))+' <span class="tiny muted">'+h(p.round_id)+'</span>').join('<br>'):'')+(x.twin_i!==null?'<br>คู่กับแถวที่ '+(x.twin_i+1):'')+'</td></tr>';}).join('')+'</tbody></table></div></div>';
-    if(r.splits&&r.splits.length)html+='<div class="fr-dup fr-split"><p class="note g"><b>'+lab+': หมายเดียวจ่ายหลายใบเสร็จ '+r.splits.length+' หมาย — ตรงแบบ 25 อัตโนมัติ ไม่นับเป็นเบิกซ้ำ</b></p><div class="tbl-wrap"><table><thead><tr><th>เลขคดี</th><th>ผู้ส่งหมาย</th><th>ใบเสร็จที่จ่ายรอบนี้</th><th class="n">จ่ายรอบนี้</th><th class="n">ราคาหมาย (แบบ 25)</th><th>ผล</th></tr></thead><tbody>'+
-     r.splits.map(x=>{const rs=x.rows.map(i=>rows[i]||{});return '<tr><td data-l="เลขคดี"><b>'+h((rs[0]||{}).cs||x.case_no||'')+'</b></td><td data-l="ผู้ส่งหมาย">'+off(x.officer_id)+'</td><td data-l="ใบเสร็จ">'+rs.map(row=>rcpt(row,d.pay_date)).join('<br>')+'</td><td class="n" data-l="จ่ายรอบนี้">'+money(x.amount_c)+'</td><td class="n" data-l="ราคาหมาย">'+money(x.price_c)+'</td><td data-l="ผล">'+
-      (x.status==='OK'?'<span class="fr-ok">✓ ตรงราคาหมาย</span>':'<span class="fr-sp">จ่ายแล้ว '+money(x.amount_c+x.prior_c)+' จาก '+money(x.price_c)+'</span>')+(x.prior.length?'<br><span class="tiny muted">ใบเสร็จอื่นเบิกรอบ '+x.prior.map(p=>h(o.date(p.pay_date))).join(', ')+'</span>':'')+'</td></tr>';}).join('')+'</tbody></table></div></div>';
-    return html;
-   });
-   return '<div class="clay panel"><h3 class="fr-h">③ ตรวจเบิกซ้ำ · ตรวจยอดกับแบบ 25</h3>'+parts.join('')+
-    (d.dup_count?'<label class="fr-ack"><input type="checkbox" id="frAck"> ตรวจรายการข้างบนกับใบเบิกแล้ว — ยืนยันบันทึกทั้งหมดตามไฟล์ (ถ้าเป็นการเบิกซ้ำจริง ให้ใส่ยอดปรับหักในข้อ ② ก่อน)</label>':'')+'</div>';
+  const decBtns=(t,x)=>'<span class="fr-dec" role="group" aria-label="ตัดสินรายการ"><button type="button" class="btn btn-sm'+(x.act==='KEEP'?' btn-g':'')+'" data-dec="'+t+'|'+x.i+'|KEEP" aria-pressed="'+(x.act==='KEEP')+'">เบิก</button><button type="button" class="btn btn-sm'+(x.act==='DROP'?' btn-danger':'')+'" data-dec="'+t+'|'+x.i+'|DROP" aria-pressed="'+(x.act==='DROP')+'">หักออก</button></span>';
+  const offNm=(d,id)=>h(((d.names||{})[id]||{}).name||offName(id));
+  /* ตารางเลขคดีของผู้ส่งหนึ่งคน */
+  function casesTable(cs,r,d){
+   const paid=r.round_type==='PAID';
+   return '<div class="tbl-wrap fr-cases"><table><thead><tr><th>เลขคดี</th><th>วันที่</th>'+(paid?'<th>ใบเสร็จ</th>':'')+'<th class="n">ยอด</th><th>สถานะ</th></tr></thead><tbody>'+
+    cs.map(c=>'<tr'+(c.st==='DROP'?' class="fr-dropped"':'')+'><td data-l="เลขคดี"><b>'+h(c.row.cs||('แถวที่ '+(c.i+1)))+'</b></td><td data-l="วันที่">'+h(o.date(c.row.date))+'</td>'+(paid?'<td data-l="ใบเสร็จ">'+h(c.row.rn||'—')+'</td>':'')+'<td class="n" data-l="ยอด">'+money(c.row.c)+'</td><td data-l="สถานะ">'+chip(c.st)+(c.dup?' '+decBtns(r.round_type,c.dup):'')+'</td></tr>').join('')+
+    '</tbody></table></div>';
   }
+  /* ตารางรวมรายคน — กดชื่อเพื่อดูเลขคดี · ตัวกรอง/ค้นหาเปิดเฉพาะคนที่มีรายการตรง */
+  function roundBody(r,d){
+   const sp=r.split,ty=r.round_type==='FREE',cr=caseRows(r),q=norm(V.q).toUpperCase(),narrow=V.filter!=='ALL'||!!q;
+   const fit=c=>(V.filter==='ALL'||CAT[c.st]===V.filter)&&(!q||norm(c.row.cs).toUpperCase().includes(q));
+   const by={};cr.forEach(c=>{(by[c.off]=by[c.off]||[]).push(c);});
+   const ids=sp.lines.map(l=>l.officer_id).concat(Object.keys(by).filter(id=>!sp.lines.some(l=>l.officer_id===id)));
+   let shown=0;
+   const body=ids.map(id=>{
+    const l=sp.lines.find(x=>x.officer_id===id)||{total_c:0,c60:0,c40:0,n_paid:0,n_budget:0},cs=(by[id]||[]).filter(fit);
+    if(narrow&&!cs.length)return '';shown++;
+    const open=narrow||!!V.open[r.round_type+'|'+id];
+    return '<tr class="fr-orow'+(open?' on':'')+'"><td data-l="ผู้ส่งหมาย"><button type="button" class="fr-tog" data-tog="'+h(id)+'" aria-expanded="'+open+'"><i aria-hidden="true">'+(open?'▾':'▸')+'</i> '+offNm(d,id)+'</button></td><td class="n" data-l="หมาย">'+(ty?l.n_budget:l.n_paid)+'</td><td class="n" data-l="ยอดรวม">'+money(l.total_c)+'</td><td class="n" data-l="60%"><b>'+money(l.c60)+'</b></td><td class="n" data-l="40%">'+money(l.c40)+'</td><td data-l="ตรวจ">'+verCell(r,(r.verify||[]).find(v=>v.officer_id===id))+'</td></tr>'+
+     (open?'<tr class="fr-crow"><td colspan="6">'+casesTable(cs.length||narrow?cs:by[id]||[],r,d)+'</td></tr>':'');
+   }).join('');
+   return '<div class="tbl-wrap"><table class="fr-otbl"><thead><tr><th>ผู้ส่งหมาย <span class="tiny muted">(กดชื่อเพื่อดูเลขคดี)</span></th><th class="n">หมาย</th><th class="n">ยอดรวม</th><th class="n">60%</th><th class="n">40%</th><th>ตรวจยอด / เบิกซ้ำ</th></tr></thead><tbody>'+
+    (body||'<tr><td colspan="6"><p class="note" style="margin:0">ไม่พบเลขคดีตามตัวกรอง/คำค้น</p></td></tr>')+
+    '</tbody><tfoot><tr><td><b>รวม</b></td><td class="n"></td><td class="n"><b>'+money(sp.total_c)+'</b></td><td class="n"><b>'+money(sp.c60)+'</b></td><td class="n"><b>'+money(sp.pool40_c)+'</b></td><td>'+verCell(r,sumVer(r.verify||[]))+'</td></tr></tfoot></table></div>'+
+    (narrow?'<p class="tiny muted" style="margin:6px 2px 0">แสดง '+shown+' คนที่มีรายการตรงตัวกรอง</p>':'');
+  }
+  function roundHtml(r,d){
+   const sp=r.split,ty=r.round_type==='FREE',cr=caseRows(r),n={ALL:cr.length,CHK:0,SPLIT:0,NO25:0};
+   cr.forEach(c=>{const k=CAT[c.st];if(n[k]!==undefined)n[k]++;});
+   const chips=[['ALL','ทั้งหมด'],['CHK','ต้องตรวจ'],['SPLIT','หลายใบเสร็จ'],['NO25',r.round_type==='PAID'?'ไม่พบในแบบ 25':'ตรวจซ้ำไม่ได้']].filter(([k])=>k==='ALL'||n[k]);
+   return '<section class="clay panel fr-round" data-rt="'+r.round_type+'"><h3>'+h(ty?'หมายศาล (หมายฟรี · เงินนอกงบประมาณ ตามแบบ 25)':'หมายเงิน (หมายมีเงิน · ตามแบบ 30)')+' · จ่ายวันที่ '+h(o.date(d.pay_date))+'</h3>'+
+    '<p class="tiny muted" style="margin:0 0 6px">'+(ty?'ลงข้อมูล '+h(o.date(r.free_from))+' – '+h(o.date(r.free_to))+' · ':'')+(r.n_file||r.n_rows)+' รายการจากไฟล์'+(r.n_drop?' · หักออก '+r.n_drop+' รายการ':'')+(r.carry_from?' · เศษยกมาจากรอบ '+h(r.carry_from.round_id):'')+'</p>'+
+    '<div class="fr-tools"><div class="fr-chips" role="group" aria-label="ตัวกรองเลขคดี">'+chips.map(([k,t])=>'<button type="button" class="btn btn-sm'+(V.filter===k?' btn-g':'')+'" data-flt="'+k+'" aria-pressed="'+(V.filter===k)+'">'+t+' '+n[k]+'</button>').join('')+'</div>'+
+    '<input class="inp fr-find" id="frFind" maxlength="40" placeholder="ค้นเลขคดี เช่น ผบ123/2569" value="'+h(V.q)+'" aria-label="ค้นเลขคดีในรอบนี้"><button type="button" class="btn btn-sm" data-xls="1">ส่งออก Excel</button></div>'+
+    '<div id="frRoundBox">'+roundBody(r,d)+'</div>'+
+    '<div class="fr-sum"><div><span>40% รวม</span><b>'+money(sp.pool40_c)+'</b></div><div><span>เศษยกมา</span><b>'+money(sp.carry_in_c)+'</b></div><div><span>รวมแบ่ง</span><b>'+money(sp.pool_c)+'</b></div><div><span>คนนั่ง</span><b>'+sp.seats+'</b></div><div class="fr-big"><span>ได้คนละ</span><b>'+money(sp.per_seat_c)+'</b></div><div><span>จ่ายแบ่ง</span><b>'+money(sp.paid_out_c)+'</b></div><div><span>เศษยกไป</span><b>'+money(sp.carry_out_c)+'</b></div></div></section>';
+  }
+  /* ③ ต้องตรวจ — ตัดสินทีละรายการ: เบิก (หมายใหม่/ตรวจแล้วถูกต้อง) หรือ หักออก (เบิกซ้ำจริง) */
+  function dupHtml(r,d){
+   const rows=srcRows(r.round_type),lab=r.round_type==='PAID'?'หมายเงิน':'หมายศาล',checked=(r.n_file||r.n_rows)-(r.unkeyed||0),sv=sumVer(r.verify||[]);
+   const auto=r.round_type==='PAID'?(r.f25_checked?' · ตรงแบบ 25 อัตโนมัติ '+sv.n_match+'/'+sv.n_rows:' · ไม่ได้เทียบแบบ 25'):'';
+   let html='';
+   if(!r.dups||!r.dups.length)html+='<p class="note g">✓ '+lab+': ไม่พบรายการเบิกซ้ำ (ตรวจ '+checked+' รายการ'+(r.unkeyed?' · ตรวจไม่ได้ '+r.unkeyed:'')+auto+')</p>';
+   else{
+    const left=r.dups.filter(x=>!x.act).length;
+    html+='<div class="fr-dup"><p class="note '+(left?'r':'g')+'"><b>'+lab+': ต้องตรวจ '+r.dups.length+' รายการ</b> · ตัดสินแล้ว '+(r.dups.length-left)+'/'+r.dups.length+(r.n_drop?' · หักออก '+r.n_drop:'')+h(auto)+'</p>'+
+     '<p class="tiny muted" style="margin:0 2px 8px">กด <b>เบิก</b> เมื่อเป็นหมายใหม่ (เช่น หมายนัดใหม่ของคดีเดิม) · กด <b>หักออก</b> เมื่อเป็นการเบิกซ้ำจริง — ยอดและ 60/40 คำนวณใหม่ทันที</p>'+
+     (left>1?'<p style="margin:0 0 8px"><button type="button" class="btn btn-sm" data-decall="'+r.round_type+'">เบิกทุกรายการที่ยังไม่ตัดสิน ('+left+')</button></p>':'')+
+     '<div class="tbl-wrap"><table><thead><tr><th>เลขคดี</th><th>ผู้ส่งหมาย</th><th>วันที่</th><th class="n">ยอด</th><th>เหตุที่ต้องตรวจ · รอบเดิม</th><th>ตัดสิน</th></tr></thead><tbody>'+
+     r.dups.map(x=>{const row=rows[x.i]||{};return '<tr class="'+(x.act==='DROP'?'fr-dropped':x.act?'fr-decided':'')+'"><td data-l="เลขคดี"><b>'+h(row.cs||x.case_no||('แถวที่ '+(x.i+1)))+'</b>'+(row.rn?'<br><span class="tiny muted">ใบเสร็จ '+h(row.rn)+'</span>':'')+'</td><td data-l="ผู้ส่งหมาย">'+offNm(d,x.officer_id)+'</td><td data-l="วันที่">'+h(o.date(x.date))+'</td><td class="n" data-l="ยอด">'+money(x.amount_c)+'</td><td data-l="เหตุ"><b>'+h(WHY[x.reason]||'อาจเบิกซ้ำ')+'</b>'+
+      (x.prior.length?'<br>'+x.prior.map(p=>'เบิกแล้วรอบ '+h(o.date(p.pay_date))+(p.date?' · วันที่ '+h(o.date(p.date)):'')+(p.amount_c!==undefined?' · '+money(p.amount_c)+' บาท':'')+' <span class="tiny muted">'+h(p.round_id)+'</span>').join('<br>'):'')+(x.twin_i!==null?'<br>คู่กับแถวที่ '+(x.twin_i+1)+(rows[x.twin_i]&&rows[x.twin_i].cs?' ('+h(rows[x.twin_i].cs)+')':''):'')+'</td><td data-l="ตัดสิน">'+decBtns(r.round_type,x)+'</td></tr>';}).join('')+'</tbody></table></div></div>';
+   }
+   if(r.splits&&r.splits.length)html+='<details class="fr-dup fr-split"><summary class="note g"><b>'+lab+': หมายเดียวจ่ายหลายใบเสร็จ '+r.splits.length+' หมาย — ตรงแบบ 25 อัตโนมัติ ไม่นับเป็นเบิกซ้ำ</b> <span class="tiny">(กดเพื่อดู)</span></summary><div class="tbl-wrap"><table><thead><tr><th>เลขคดี</th><th>ผู้ส่งหมาย</th><th>ใบเสร็จที่จ่ายรอบนี้</th><th class="n">จ่ายรอบนี้</th><th class="n">ราคาหมาย (แบบ 25)</th><th>ผล</th></tr></thead><tbody>'+
+    r.splits.map(x=>{const rs=x.rows.map(i=>rows[i]||{});return '<tr><td data-l="เลขคดี"><b>'+h((rs[0]||{}).cs||x.case_no||'')+'</b></td><td data-l="ผู้ส่งหมาย">'+offNm(d,x.officer_id)+'</td><td data-l="ใบเสร็จ">'+rs.map(row=>rcpt(row,d.pay_date)).join('<br>')+'</td><td class="n" data-l="จ่ายรอบนี้">'+money(x.amount_c)+'</td><td class="n" data-l="ราคาหมาย">'+money(x.price_c)+'</td><td data-l="ผล">'+
+     (x.status==='OK'?'<span class="fr-ok">✓ ตรงราคาหมาย</span>':'<span class="fr-sp">จ่ายแล้ว '+money(x.amount_c+x.prior_c)+' จาก '+money(x.price_c)+'</span>')+(x.prior.length?'<br><span class="tiny muted">ใบเสร็จอื่นเบิกรอบ '+x.prior.map(p=>h(o.date(p.pay_date))).join(', ')+'</span>':'')+'</td></tr>';}).join('')+'</tbody></table></div></details>';
+   return '<div class="clay panel"><h3 class="fr-h">③ ต้องตรวจ · ตรวจยอดกับแบบ 25</h3>'+html+'</div>';
+  }
+  const curRound=d=>d.rounds.find(r=>r.round_type===V.type)||d.rounds[0];
   function render(d){
-   const rep=d.replace.length,blocked=d.blockers.length;
-   steps(blocked?2:d.dup_count?3:4);
-   $('#frOut').innerHTML=(blocked?'<div class="clay panel">'+d.blockers.map(b=>'<p class="note r">'+h(b)+'</p>').join('')+'</div>':'')+
-    d.rounds.map(r=>roundHtml(r,d)).join('')+dupHtml(d)+
-    (d.warnings.length?'<div class="clay panel"><h3 style="margin:0 0 6px">แจ้งเตือน</h3>'+d.warnings.map(w=>'<p class="note a">'+h(w)+'</p>').join('')+'</div>':'')+
+   const rep=d.replace.length,blocked=d.blockers.length,left=d.undecided||0;
+   if(!d.rounds.some(r=>r.round_type===V.type))V.type=(d.rounds.find(r=>r.undecided)||d.rounds[0]||{}).round_type||'';
+   const r=curRound(d);
+   steps(blocked?2:left?3:4);
+   const info=new Set(d.info||[]),main=d.warnings.filter(w=>!info.has(w)&&!/อาจเบิกซ้ำ/.test(w)),side=d.warnings.filter(w=>info.has(w));
+   const tabs=d.rounds.length>1?'<nav class="fr-tabs fr-ttabs clay" role="tablist" aria-label="ประเภทหมาย">'+d.rounds.map(x=>'<button type="button" role="tab" data-vt="'+x.round_type+'" class="'+(x.round_type===V.type?'on':'')+'" aria-selected="'+(x.round_type===V.type)+'">'+(x.round_type==='FREE'?'หมายฟรี (หมายศาล)':'หมายเงิน (หมายมีเงิน)')+' <span class="'+(x.undecided?'fr-ng':'fr-ok')+'">'+(x.undecided?'⚠ '+x.undecided:'✓')+'</span><br><small>'+money(x.split.total_c)+' บาท · คนละ '+money(x.split.per_seat_c)+'</small></button>').join('')+'</nav>':'';
+   $('#frOut').innerHTML=(blocked?'<div class="clay panel">'+d.blockers.map(b=>'<p class="note r">'+h(b)+'</p>').join('')+'</div>':'')+tabs+
+    (r?roundHtml(r,d)+dupHtml(r,d):'')+
+    (main.length||side.length?'<div class="clay panel"><h3 style="margin:0 0 6px">แจ้งเตือน</h3>'+main.map(w=>'<p class="note a">'+h(w)+'</p>').join('')+
+     (side.length?'<details class="fr-info"><summary class="small muted">ข้อมูลประกอบ '+side.length+' รายการ — ไม่ต้องทำอะไร</summary>'+side.map(w=>'<p class="tiny muted">• '+h(w)+'</p>').join('')+'</details>':'')+'</div>':'')+
     '<div class="clay panel row" style="gap:10px;align-items:center;flex-wrap:wrap"><h3 class="fr-h" style="flex-basis:100%">④ บันทึกรอบ</h3>'+
+    (d.rounds.length>1?'<p class="small" style="margin:0;flex-basis:100%">บันทึกพร้อมกัน '+d.rounds.map(x=>(x.round_type==='FREE'?'หมายฟรี ':'หมายเงิน ')+money(x.split.total_c)+' บาท').join(' · ')+'</p>':'')+
     (rep?'<p class="small" style="margin:0;flex-basis:100%">มีรอบวันที่นี้แล้ว: '+d.replace.map(x=>h(x.round_id)+' ('+money(x.total*100)+' บาท)').join(', ')+' — บันทึกครั้งนี้จะยกเลิกรอบเดิมและใช้ยอดใหม่แทน</p>':'')+
-    '<button type="button" class="btn btn-g" id="frSave"'+(blocked||d.dup_count?' disabled':'')+'>'+(rep?'บันทึกแทนที่รอบเดิม':'บันทึกรอบลงระบบ')+'</button><span class="tiny muted">วิธีปัดเศษ: '+h(d.policy_th)+'</span></div>';
+    (left?'<p class="note a" style="margin:0;flex-basis:100%">ยังต้องตัดสินรายการต้องตรวจอีก '+left+' รายการ (กด เบิก หรือ หักออก)</p>':'')+
+    '<button type="button" class="btn btn-g" id="frSave"'+(blocked||left?' disabled':'')+'>'+(rep?'บันทึกแทนที่รอบเดิม':'บันทึกรอบลงระบบ')+'</button><button type="button" class="btn" data-xls="1">ส่งออก Excel รายเลขคดี</button><span class="tiny muted">วิธีปัดเศษ: '+h(d.policy_th)+'</span></div>';
+   bindOut(d);
+  }
+  function bindOut(d){
+   const out=$('#frOut');
    const b=$('#frSave');if(b)b.onclick=()=>save(b);
-   const ack=$('#frAck');if(ack)ack.onchange=()=>{b.disabled=!!blocked||!ack.checked;steps(ack.checked?4:3);};
+   out.querySelectorAll('[data-xls]').forEach(x=>x.onclick=()=>exportXlsx(d,saved));
+   out.querySelectorAll('[data-vt]').forEach(x=>x.onclick=()=>{V.type=x.dataset.vt;V.filter='ALL';V.q='';render(d);});
+   out.querySelectorAll('[data-flt]').forEach(x=>x.onclick=()=>{V.filter=x.dataset.flt;out.querySelectorAll('[data-flt]').forEach(y=>{const on=y===x;y.classList.toggle('btn-g',on);y.setAttribute('aria-pressed',String(on));});drawBox(d);});
+   const f=$('#frFind');if(f)f.oninput=()=>{V.q=f.value;drawBox(d);};
+   bindBox(d);
+   out.querySelectorAll('[data-decall]').forEach(x=>x.onclick=()=>{const t=x.dataset.decall,r=d.rounds.find(y=>y.round_type===t);(r.dups||[]).forEach(y=>{if(!y.act)dec[t][y.i]='KEEP';});x.disabled=true;schedule();});
+  }
+  function drawBox(d){const box=$('#frRoundBox'),r=curRound(d);if(box&&r){box.innerHTML=roundBody(r,d);bindBox(d);}}
+  function bindBox(d){
+   const out=$('#frOut');
+   out.querySelectorAll('[data-tog]').forEach(x=>x.onclick=()=>{const k=V.type+'|'+x.dataset.tog;V.open[k]=!V.open[k];drawBox(d);});
+   out.querySelectorAll('[data-dec]').forEach(x=>x.onclick=()=>{const[t,i,act]=x.dataset.dec.split('|');
+    if(dec[t][i]===act)delete dec[t][i];else dec[t][i]=act;
+    out.querySelectorAll('[data-dec^="'+t+'|'+i+'|"]').forEach(y=>{const on=dec[t][i]===y.dataset.dec.split('|')[2];y.setAttribute('aria-pressed',String(on));y.classList.toggle(y.dataset.dec.endsWith('DROP')?'btn-danger':'btn-g',on);});
+    schedule();});
+  }
+  /* ส่งออก Excel: สรุปรายคน + รายเลขคดีแยกหมายฟรี/หมายเงิน (สร้างในเครื่อง ไม่ส่งออกนอกเครื่อง) */
+  function exportXlsx(d,sv){
+   if(!window.XLSX){o.toast('กำลังโหลดตัวอ่าน Excel กรุณาลองอีกครั้ง');return;}
+   const wb=XLSX.utils.book_new(),sum=[['ประเภท','ผู้ส่งหมาย','จำนวนหมาย','ยอดรวม (บาท)','60% (บาท)','40% (บาท)']];
+   d.rounds.forEach(r=>{const lab=r.round_type==='FREE'?'หมายฟรี':'หมายเงิน',sp=r.split;
+    sp.lines.forEach(l=>sum.push([lab,((d.names||{})[l.officer_id]||{}).name||offName(l.officer_id),r.round_type==='FREE'?l.n_budget:l.n_paid,l.total_c/100,l.c60/100,l.c40/100]));
+    sum.push([lab,'รวม','',sp.total_c/100,sp.c60/100,sp.pool40_c/100]);
+    sum.push([lab,'40% รวม '+amt(sp.pool40_c)+' · เศษยกมา '+amt(sp.carry_in_c)+' · คนนั่ง '+sp.seats+' · ได้คนละ '+amt(sp.per_seat_c)+' · เศษยกไป '+amt(sp.carry_out_c)]);sum.push([]);
+    const rows=[['ผู้ส่งหมาย','เลขคดี','วันที่','เลขที่ใบเสร็จ','ยอด (บาท)','สถานะ','เหตุที่ต้องตรวจ']];
+    caseRows(r).slice().sort((a,b)=>a.off.localeCompare(b.off)||a.row.date.localeCompare(b.row.date)).forEach(c=>rows.push([((d.names||{})[c.off]||{}).name||offName(c.off),c.row.cs||'',o.date(c.row.date),c.row.rn||'',c.row.c/100,ST[c.st][1].replace(/^[✓⚠]\s*/,''),c.dup?(WHY[c.dup.reason]||''):'']));
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),lab);});
+   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(sum),'สรุป 60-40');
+   wb.SheetNames.unshift(wb.SheetNames.pop());
+   const name='แบ่ง60-40_'+d.pay_date+(sv?'_บันทึกแล้ว':'_ตรวจก่อนบันทึก')+'.xlsx';
+   try{XLSX.writeFile(wb,name);o.toast('ส่งออกแล้ว '+name);}catch(e){o.toast('ส่งออกไม่สำเร็จ: '+e.message);}
   }
   async function save(btn){
    if(!last)return;const d=last.d;
-   const msg=d.rounds.map(r=>(r.round_type==='FREE'?'หมายศาล':'หมายเงิน')+' '+money(r.split.total_c)+' บาท ได้คนละ '+money(r.split.per_seat_c)).join(' · ');
-   if(!(await o.ask((d.replace.length?'แทนที่รอบเดิมและ':'')+'บันทึกรอบวันที่ '+o.date(d.pay_date)+' — '+msg+(d.dup_count?' (ตรวจเบิกซ้ำแล้ว '+d.dup_count+' รายการ)':'')+' ?')))return;
+   const msg=d.rounds.map(r=>(r.round_type==='FREE'?'หมายฟรี':'หมายเงิน')+' '+money(r.split.total_c)+' บาท ได้คนละ '+money(r.split.per_seat_c)).join(' · ');
+   if(!(await o.ask((d.replace.length?'แทนที่รอบเดิมและ':'')+'บันทึกรอบวันที่ '+o.date(d.pay_date)+' — '+msg+(d.dup_count?' (ตรวจแล้ว '+d.dup_count+' รายการ'+(d.dropped?' · หักออก '+d.dropped:'')+')':'')+' ?')))return;
    btn.disabled=true;
-   try{const r=await o.api('file_round_confirm',Object.assign({},last.body,{expect:d.expect,replace:d.replace.length>0,confirm_dups:d.dup_count>0&&!!($('#frAck')||{}).checked}));
+   try{const r=await o.api('file_round_confirm',Object.assign({},last.body,{expect:d.expect,replace:d.replace.length>0}));
     saved=r;o.toast('บันทึกรอบแล้ว '+r.round_ids.join(', '));done(r,d);}
    catch(e){o.toast(e.message);btn.disabled=false;if(e.code==='STALE'||e.code==='DUP_REVIEW')preview();}
   }
@@ -272,10 +362,11 @@
    m.querySelectorAll('#frSteps li').forEach(li=>li.className='done');
    $('#frOut').innerHTML='<div class="clay panel fr-done"><h3 class="fr-h">✓ บันทึกรอบแล้ว · จ่ายวันที่ '+h(o.date(d.pay_date))+'</h3>'+
     r.rounds.map(x=>'<p>'+h(TY[x.round.round_type]||x.round.round_type)+' · ยอด <b>'+money(Math.round(x.round.total*100))+'</b> บาท · คนนั่ง '+x.round.seats+' คน ได้คนละ <b>'+money(Math.round(x.round.per_seat*100))+'</b> · เศษยกไป '+money(Math.round(x.round.carry_out*100))+' <button type="button" class="btn btn-sm" data-open="'+h(x.round.round_id)+'">ดูใบแบ่ง</button></p>').join('')+
-    '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="frGoHist">ดูรายการที่เบิกแล้ว</button><button type="button" class="btn" id="frAgain">ทำรอบถัดไป</button></div></div>';
+    '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="frGoHist">ดูรายการที่เบิกแล้ว</button><button type="button" class="btn" id="frXls">ส่งออก Excel รายเลขคดี</button><button type="button" class="btn" id="frAgain">ทำรอบถัดไป</button></div></div>';
    m.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>o.round(b.dataset.open));
+   $('#frXls').onclick=()=>exportXlsx(d,r);
    $('#frGoHist').onclick=()=>{H.type=r.rounds[r.rounds.length-1].round.round_type||'FREE';H.round=null;H.q='';showTab('hist');};
-   $('#frAgain').onclick=()=>{F.f30=null;F.f25=null;errs.length=0;adj=[];drawAdj();last=null;saved=null;$('#frFrom').value='';$('#frTo').value='';$('#frPay').innerHTML='';init=null;
+   $('#frAgain').onclick=()=>{F.f30=null;F.f25=null;errs.length=0;adj=[];dec.FREE={};dec.PAID={};drawAdj();last=null;saved=null;$('#frFrom').value='';$('#frTo').value='';$('#frPay').innerHTML='';init=null;
     o.api('file_round_preview',{init:true}).then(x=>{init=x;setup();});};
   }
 
@@ -298,13 +389,17 @@
      d.hits.map(x=>'<tr><td><a href="#" data-hr="'+h(x.round_id)+'">'+h(o.date(x.pay_date))+'</a></td><td>'+h(x.case_no)+'</td><td>'+nm(x.officer_id)+'</td><td>'+h(o.date(x.date))+'</td><td class="n">'+money(x.amount_c)+'</td></tr>').join('')+'</tbody></table></div>'
      :'<p class="note g">ยังไม่พบในรอบที่ยืนยันแล้วของ'+h(d.type_th)+' (ค้นทุกปีงบ)</p>')+'</div>';
    }else if(d.round){
-    const r=d.round,by={};d.rows.forEach(x=>{(by[x.officer_id]=by[x.officer_id]||[]).push(x);});
+    const r=d.round,by={},rq=norm(H.rq).toUpperCase(),HS={M:'OK25',S:'SPLIT',K:'KEEP'};
+    const fit=x=>!rq||norm(x.case_no).toUpperCase().includes(rq);
+    d.rows.forEach(x=>{(by[x.officer_id]=by[x.officer_id]||[]).push(x);});
+    const nm2=x=>x.kind==='ADJ'?'ปรับยอด · '+h(x.note):x.kind==='SUM'?h(x.note)+' <span class="tiny muted">(รอบ 0.7.53 เก็บเป็นยอดรวม)</span>':h(x.case_no||'— ไม่อยู่ในทะเบียน');
     body='<div class="clay panel"><button type="button" class="btn btn-sm" id="frHBack">‹ รายการรอบ</button><h3 class="fr-h" style="margin-top:8px">'+h(d.type_th)+' · จ่ายวันที่ '+h(o.date(r.pay_date))+'</h3>'+
-     '<p class="tiny muted">'+(r.free_from?'ลงข้อมูล '+h(o.date(r.free_from))+' – '+h(o.date(r.free_to))+' · ':'')+'ที่มา '+h(r.source)+' · ยอด '+money(Math.round(r.total*100))+' บาท · ได้คนละ '+money(Math.round(r.per_seat*100))+' · <a href="#" data-open="'+h(r.round_id)+'">ใบแบ่ง</a></p>'+
-     (d.rows.length?Object.keys(by).sort().map(id=>{const rs=by[id],t=rs.reduce((a,x)=>a+x.amount_c,0);
-      return '<details class="fr-off"><summary><b>'+nm(id)+'</b> · '+rs.length+' รายการ · '+money(t)+' บาท</summary><div class="tbl-wrap"><table><thead><tr><th>เลขคดี</th><th>วันที่</th><th class="n">ยอด</th></tr></thead><tbody>'+
-       rs.map(x=>'<tr><td>'+(x.kind==='ADJ'?'ปรับยอด · '+h(x.note):x.kind==='SUM'?h(x.note)+' <span class="tiny muted">(รอบ 0.7.53 เก็บเป็นยอดรวม)</span>':h(x.case_no||'— ไม่อยู่ในทะเบียน'))+'</td><td>'+h(o.date(x.date))+'</td><td class="n">'+money(x.amount_c)+'</td></tr>').join('')+'</tbody></table></div></details>';}).join('')
-     :'<p class="note">ไม่มีรายการ</p>')+'</div>';
+     '<p class="tiny muted">'+(r.free_from?'ลงข้อมูล '+h(o.date(r.free_from))+' – '+h(o.date(r.free_to))+' · ':'')+'ที่มา '+h(r.source)+' · ยอด '+money(Math.round(r.total*100))+' บาท · ได้คนละ '+money(Math.round(r.per_seat*100))+(r.n_drop?' · หักออก '+r.n_drop+' รายการ':'')+' · <a href="#" data-open="'+h(r.round_id)+'">ใบแบ่ง</a></p>'+
+     '<div class="fr-tools"><input class="inp fr-find" id="frRQ" maxlength="40" placeholder="ค้นเลขคดีในรอบนี้" value="'+h(H.rq)+'" aria-label="ค้นเลขคดีในรอบนี้"><button type="button" class="btn btn-sm" id="frHX">ส่งออก Excel</button></div><div id="frHRows">'+
+     (d.rows.length?Object.keys(by).sort().map(id=>{const all=by[id],rs=all.filter(fit),t=all.reduce((a,x)=>a+x.amount_c,0);if(rq&&!rs.length)return '';
+      return '<details class="fr-off"'+(rq?' open':'')+'><summary><b>'+nm(id)+'</b> · '+all.length+' รายการ · '+money(t)+' บาท</summary><div class="tbl-wrap fr-cases"><table><thead><tr><th>เลขคดี</th><th>วันที่</th><th class="n">ยอด</th><th>สถานะ</th></tr></thead><tbody>'+
+       rs.map(x=>'<tr><td data-l="เลขคดี">'+nm2(x)+'</td><td data-l="วันที่">'+h(o.date(x.date))+'</td><td class="n" data-l="ยอด">'+money(x.amount_c)+'</td><td data-l="สถานะ">'+(HS[x.st]?chip(HS[x.st]):'')+'</td></tr>').join('')+'</tbody></table></div></details>';}).join('')||'<p class="note">ไม่พบเลขคดีนี้ในรอบ</p>'
+     :'<p class="note">ไม่มีรายการ</p>')+'</div></div>';
    }else{
     body='<div class="clay panel"><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><h3 class="fr-h" style="margin:0">'+h(d.type_th)+' ที่เบิกแล้ว</h3><label class="small">ปีงบ <select id="frFy" class="sel">'+(d.fys.length?d.fys:[d.fy]).map(y=>'<option'+(y===d.fy?' selected':'')+'>'+h(y)+'</option>').join('')+'</select></label><span class="pchip">'+d.rounds.length+' รอบ · '+money(Math.round(d.total*100))+' บาท</span></div>'+
      (d.rounds.length?'<div class="tbl-wrap"><table><thead><tr><th>วันที่จ่าย</th>'+(d.type==='FREE'?'<th>ลงข้อมูล</th>':'')+'<th class="n">ยอด</th><th class="n">ได้คนละ</th><th>ที่มา</th><th>สถานะ</th></tr></thead><tbody>'+
@@ -312,12 +407,22 @@
       :'<p class="note">ยังไม่มีรอบที่ยืนยันในปีงบนี้</p>')+'</div>';
    }
    box.innerHTML=head+body;bind();
-   box.querySelectorAll('[data-hr]').forEach(a=>a.onclick=e=>{e.preventDefault();H.round=a.dataset.hr;H.q='';history();});
+   box.querySelectorAll('[data-hr]').forEach(a=>a.onclick=e=>{e.preventDefault();H.round=a.dataset.hr;H.q='';H.rq='';history();});
    box.querySelectorAll('[data-open]').forEach(a=>a.onclick=e=>{e.preventDefault();o.round(a.dataset.open);});
-   const hb=$('#frHBack');if(hb)hb.onclick=()=>{H.round=null;history();};
+   const hb=$('#frHBack');if(hb)hb.onclick=()=>{H.round=null;H.rq='';history();};
+   const rqi=$('#frRQ');if(rqi)rqi.onchange=()=>{H.rq=rqi.value.trim();history();};
+   const hx=$('#frHX');if(hx)hx.onclick=()=>{
+    if(!window.XLSX){o.toast('กำลังโหลดตัวอ่าน Excel กรุณาลองอีกครั้ง');return;}
+    const HT={M:'ตรงแบบ 25',S:'หลายใบเสร็จ',K:'ตรวจแล้ว · เบิก'},aoa=[['ผู้ส่งหมาย','เลขคดี','วันที่','ยอด (บาท)','สถานะ']];
+    d.rows.forEach(x=>aoa.push([((d.names||{})[x.officer_id]||{}).name||x.officer_id,x.kind==='ADJ'?'ปรับยอด · '+(x.note||''):x.kind==='SUM'?(x.note||''):(x.case_no||'ไม่อยู่ในทะเบียน'),o.date(x.date),x.amount_c/100,HT[x.st]||'']));
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),d.type==='FREE'?'หมายฟรี':'หมายเงิน');
+    const name='รอบ'+(d.type==='FREE'?'หมายฟรี':'หมายเงิน')+'_'+d.round.pay_date+'.xlsx';
+    try{XLSX.writeFile(wb,name);o.toast('ส่งออกแล้ว '+name);}catch(e){o.toast('ส่งออกไม่สำเร็จ: '+e.message);}};
    const fy=$('#frFy');if(fy)fy.onchange=()=>{H.fy=fy.value;history();};
   }
-  return o.api('file_round_preview',{init:true}).then(x=>{init=x;}).catch(e=>{m.innerHTML='<div class="clay panel"><p class="note r">'+h(e.message)+'</p></div>';});
+  return o.api('file_round_preview',{init:true}).then(x=>{init=x;
+   if(o.hist){if(o.hist.type)H.type=o.hist.type==='PAID'?'PAID':'FREE';H.round=o.hist.round_id||null;showTab('hist');}
+   else if(o.files&&o.files.length)return addFiles(o.files);}).catch(e=>{m.innerHTML='<div class="clay panel"><p class="note r">'+h(e.message)+'</p></div>';});
  }
  window.NoticeFileRound={mount,_parse30:parse30,_parse25:parse25,_thaiDate:thaiDate,_kindOf:kindOf,_dupKeys:dupKeys};
 })();
