@@ -55,3 +55,13 @@
 .fr-thd{display:block;font-size:13.5px;font-weight:700;color:var(--g-ink,#21503A);margin:2px 2px 0}
 .fr-exists{border:2px solid #b9dcc5}.fr-exists .fr-h{color:var(--g-ink,#21503A)}
 .fr-exr{margin:6px 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+/* 0.7.57 ยอดรวมเด่นต่างจากสีอื่น (โทนส้มทองแบบใบเบิก) · เศษยกมา/ยกไป สีเหลืองอ่อน */
+.fr-sum .fr-total{background:#ffd89b;border:2px solid #c77700;box-shadow:0 2px 0 #e2a24a inset}
+.fr-sum .fr-total span{color:#6b3a00;font-weight:700}.fr-sum .fr-total b{font-size:24px;color:#4a2600}
+.fr-sum .fr-carry{background:#fff4bf;border:1px solid #e9cf5a}.fr-sum .fr-carry span{color:#6a5400}.fr-sum .fr-carry b{color:#3f3200}
+.fr-sum .fr-carry small{font-size:12px;color:#6a5400;font-weight:700}
+.fr-otbl tfoot tr.fr-tot td{background:#ffe3b3;border-top:2px solid #c77700;color:#4a2600}
+.fr-otbl tfoot tr.fr-tot td b{font-size:1.08em;color:#4a2600}
+.fr-cadj[open]{border-color:#e9cf5a}.fr-cin{background:#fff4bf;padding:0 6px;border-radius:6px}
+@media(max-width:560px){.fr-sum .fr-total{grid-column:1/-1}.fr-otbl tfoot tr.fr-tot{background:#ffe3b3;border-top:2px solid #c77700}.fr-otbl tfoot tr.fr-tot td{background:none;border-top:0}.fr-otbl tfoot tr.fr-tot td[data-l]::before{content:attr(data-l);color:#6b3a00}}
+@media print{.fr-sum .fr-total,.fr-otbl tfoot tr.fr-tot td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}

@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const C = window.NP_CONFIG || {};
-  const UI_VERSION = '0.7.56';
+  const UI_VERSION = '0.7.57';
   let navEpoch = 0;
   const requestKeys = new Map();
   const $ = (s, el) => (el || document).querySelector(s);
@@ -2907,9 +2907,9 @@
       '<div class="pr-sub">รอบ ' + esc(r.round_id) + (free ? ' · หมายที่ลงข้อมูลถึงวันที่ ' + esc(dLong(r.cutoff_date)) : '') + (r.status === 'CANCELLED' ? ' · <b>ยกเลิกแล้ว</b>' : '') + '</div></div>' +
       '<table class="pr-tbl"><thead><tr><th>ที่</th><th>ชื่อ – สกุล</th><th>ยอดเงิน (บาท)</th><th>เจ้าหน้าที่ส่งหมาย ๖๐%</th><th>ยอดโอนคืน ๔๐%</th><th>ตรวจสอบการโอนคืน</th></tr></thead><tbody>' + rows +
       '<tr class="pr-sum"><td></td><td><b>รวม</b></td><td class="n"><b>' + baht2(r.total) + '</b></td><td class="n"><b>' + baht2(r.courier60) + '</b></td><td class="n"><b>' + baht2(r.pool40) + '</b></td><td></td></tr></tbody></table>' +
-      '<table class="pr-tbl" style="width:60%;margin-top:10px"><tbody><tr><td>ยอดโอนคืน ๔๐%</td><td class="n">' + baht2(r.pool40) + '</td></tr><tr><td>ยอดยกมา</td><td class="n">' + baht2(r.carry_in) + '</td></tr>' +
+      '<table class="pr-tbl" style="width:60%;margin-top:10px"><tbody><tr><td>ยอดโอนคืน ๔๐%</td><td class="n">' + baht2(r.pool40) + '</td></tr><tr class="pr-carry"><td>ยอดยกมา</td><td class="n">' + baht2(r.carry_in) + '</td></tr>' +
       '<tr><td>จ่ายสัปดาห์ (' + num(r.seats) + ' คน × ' + baht2(r.per_seat) + ')</td><td class="n"><b>' + baht2(r.paid_out) + '</b></td></tr>' + (r.extra_one ? '<tr><td>เศษให้ 1 คน</td><td class="n">' + baht2(r.extra_one) + '</td></tr>' : '') +
-      '<tr><td>ยอดยกไป</td><td class="n">' + baht2(r.carry_out) + '</td></tr><tr><td><b>รวมยอดเงิน</b></td><td class="n"><b>' + baht2(r.pool_total) + '</b></td></tr></tbody></table>' +
+      '<tr class="pr-carry"><td>ยอดยกไป</td><td class="n">' + baht2(r.carry_out) + '</td></tr><tr class="pr-total"><td><b>รวมยอดเงิน</b></td><td class="n"><b>' + baht2(r.pool_total) + '</b></td></tr></tbody></table>' +
       '<div class="pr-note"><b>หมายเหตุ</b> ๑. วิธีปัดเศษ: ' + esc(r.policy_th) + ' ๒. ที่มาของยอด: ' + esc(r.source_label || '—') + ' ' +
       (free ? '๓. รายการที่ยังไม่เสนอเบิกจ่าย ' + num(r.n_excluded) + ' รายการ ยกไปรอบหน้า ' : '') + (r.carry_note ? '(' + esc(r.carry_note) + ') ' : '') +
       (free ? '๔.' : '๓.') + ' บัญชีแบ่งยอด ๖๐ : ๔๐ เป็นบัญชีคำนวณภายใน แยกจากเอกสารเบิกจ่ายทางราชการ</div>' +

@@ -247,6 +247,8 @@ td .btn-s{white-space:nowrap}
   .pr-tbl th{font-weight:700;text-align:center;font-size:14pt;color:#000!important;background:none!important;text-transform:none;letter-spacing:0;vertical-align:middle}
   .pr-tbl td{color:#000}.pr-tbl .n{text-align:right;white-space:nowrap}.pr-tbl .c{text-align:center}
   .pr-sum td{border-top:1.2pt solid #000}
+  .pr-sum td,.pr-total td{background:#ffd89b!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.pr-total td{font-size:15pt;border-top:1.2pt solid #000}
+  .pr-carry td{background:#fff4bf!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .pr-note{font-size:14pt;margin-top:10pt}
   .pr-sign{display:flex;justify-content:space-between;gap:20pt;margin-top:28pt;text-align:center;font-size:16pt;page-break-inside:avoid}
   .pr-sign>div{flex:1}

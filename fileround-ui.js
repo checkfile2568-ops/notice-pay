@@ -87,7 +87,7 @@
  function mount(o){
   const m=o.main,$=s=>m.querySelector(s);
   let names={};try{names=JSON.parse(localStorage.getItem(MAP_KEY)||'{}')||{};}catch(e){names={};}
-  const F={f30:null,f25:null},errs=[];let init=null,initP=null,adj=[],last=null,ticket=0,timer=null,saved=null,tab='new',redo={};
+  const F={f30:null,f25:null},errs=[];let init=null,initP=null,adj=[],cadd=null,cbase=null,last=null,ticket=0,timer=null,saved=null,tab='new',redo={};
   const H={type:'FREE',fy:'',round:null,q:'',rq:''};
   const dec={FREE:{},PAID:{}},V={type:'',filter:'ALL',q:'',open:{}};   // 0.7.55 การตัดสิน "เบิก/หักออก" รายแถว · มุมมองตาราง
   const decList=()=>['FREE','PAID'].flatMap(t=>Object.keys(dec[t]).map(i=>({round_type:t,i:Number(i),act:dec[t][i]})));
@@ -115,7 +115,12 @@
     '<label>จำนวนคนนั่งงาน (N)<input id="frN" class="inp" inputmode="numeric" maxlength="4"></label></div>'+
     '<details class="fr-adj"><summary>ปรับยอด (กรณีใบเบิกมีรายการที่ไม่อยู่ในไฟล์) <span id="frAdjN" class="pchip" hidden></span></summary><div id="frAdjList"></div>'+
      '<div class="fr-grid"><label>ประเภท<select id="frAT" class="sel"><option value="FREE">หมายศาล</option><option value="PAID">หมายเงิน</option></select></label><label>ผู้ส่งหมาย<select id="frAO" class="sel"></select></label><label>ยอด (บาท ใส่ - เพื่อหัก)<input id="frAA" class="inp" inputmode="decimal"></label><label>เหตุผล<input id="frAR" class="inp" maxlength="200" placeholder="เช่น หมายตามใบเบิกที่ไม่อยู่ในแบบ 25"></label></div>'+
-     '<button type="button" class="btn btn-sm" id="frAAdd">+ เพิ่มยอดปรับ</button></details></div>'+
+     '<button type="button" class="btn btn-sm" id="frAAdd">+ เพิ่มยอดปรับ</button></details>'+
+    '<details class="fr-adj fr-cadj" id="frCD"><summary>บวกเศษยกมา (กรณีใบเบิกรวมเศษจากรอบก่อนไม่ตรงกับระบบ) <span id="frCChip" class="pchip" hidden></span></summary>'+
+     '<p class="small" id="frCBase" style="margin:6px 2px"></p>'+
+     '<div class="fr-grid"><label>บวกเพิ่ม (บาท ใส่ - เพื่อลด)<input id="frCA" class="inp" inputmode="decimal" maxlength="8" placeholder="เช่น 36"></label><label>เหตุผล<input id="frCR" class="inp" maxlength="200" placeholder="เช่น รวมเศษ 36 บาทจากรอบ 11 ธ.ค. ที่ยังไม่ได้รวม"></label></div>'+
+     '<p class="tiny muted" style="margin:4px 2px">ใช้กับรอบแรกของชุด (ทำทั้งสองประเภท = หมายศาลก่อน) · ระบบบันทึกเหตุผลไว้ในรอบและประวัติการใช้งาน</p>'+
+     '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-sm" id="frCAdd">ใช้ยอดนี้</button><button type="button" class="btn btn-sm" id="frCDel" hidden>ยกเลิกการบวกเศษ</button></div></details></div>'+
    '<div id="frOut" aria-live="polite"></div></div>'+
    '<div id="frHist" hidden></div></div>';
   $('#frBack').onclick=()=>o.back();
@@ -129,7 +134,7 @@
    // 0.7.56 วางไฟล์ก่อนโหลดข้อมูลตั้งต้นเสร็จ: รอให้เสร็จก่อน (เดิมไฟล์ไม่ถูกอ่าน)
    if(!init&&initP){$('#frFiles').innerHTML='<p class="small"><span class="spin"></span> กำลังโหลดข้อมูลตั้งต้น แล้วจะอ่านไฟล์ให้ทันที…</p>';try{await initP;}catch(e){}}
    if(!init){o.toast('โหลดข้อมูลตั้งต้นไม่สำเร็จ กรุณาโหลดหน้าใหม่');$('#frFiles').innerHTML=filesHtml();return;}
-   saved=null;redo={};dec.FREE={};dec.PAID={};V.open={};V.filter='ALL';V.q='';
+   saved=null;redo={};cadd=null;cbase=null;$('#frCA').value='';$('#frCR').value='';drawCarry();dec.FREE={};dec.PAID={};V.open={};V.filter='ALL';V.q='';
    for(const f of list){
     const at=errs.findIndex(e=>e.name===f.name);if(at>=0)errs.splice(at,1);
     try{
@@ -185,6 +190,16 @@
    if(!/^-?\d+(\.\d{1,2})?$/.test(a.amount)||Number(a.amount)===0){o.toast('ใส่ยอดเป็นตัวเลข เช่น 750 หรือ -150');return;}
    if(a.reason.length<3){o.toast('กรุณาระบุเหตุผลการปรับยอด');return;}
    adj.push(a);$('#frAA').value='';$('#frAR').value='';drawAdj();schedule();};
+  // 0.7.57 บวกเศษยกมา: ส่งเฉพาะยอดที่บวก + เหตุผล — เซิร์ฟเวอร์บวกกับเศษยกมาจริงของระบบเอง
+  $('#frCAdd').onclick=()=>{const a=$('#frCA').value.trim().replace(/,/g,''),r=$('#frCR').value.trim();
+   if(!/^-?\d{1,4}(\.\d{1,2})?$/.test(a)||Number(a)===0){o.toast('ใส่ยอดเป็นตัวเลข เช่น 36 หรือ -36');return;}
+   if(r.length<5){o.toast('กรุณาระบุเหตุผลที่บวกเศษยกมา (อย่างน้อย 5 ตัวอักษร)');return;}
+   cadd={amount:a,note:r};drawCarry();schedule();};
+  $('#frCDel').onclick=()=>{cadd=null;$('#frCA').value='';$('#frCR').value='';drawCarry();schedule();};
+  function drawCarry(){
+   const c=$('#frCChip');c.hidden=!cadd;c.textContent=cadd?(Number(cadd.amount)>0?'+':'')+cadd.amount+' บาท':'';$('#frCDel').hidden=!cadd;
+   const b=cbase;$('#frCBase').innerHTML=b?'เศษยกมาจากระบบ <b>'+money(b.from_c)+'</b> บาท'+(b.from_round?' <span class="tiny muted">(รอบ '+h(b.from_round)+')</span>':'')+(cadd&&b.to_c!==undefined?' · บวก <b>'+(b.add_c>0?'+':'')+money(b.add_c)+'</b> · ใช้ <b class="fr-cin">'+money(b.to_c)+'</b> บาท':''):'<span class="muted">ระบบจะแสดงเศษยกมาหลังประมวลผล</span>';
+  }
   function drawAdj(){
    $('#frAdjN').hidden=!adj.length;$('#frAdjN').textContent=adj.length+' รายการ';
    $('#frAdjList').innerHTML=adj.map((a,i)=>'<p class="small">'+(a.round_type==='FREE'?'หมายศาล':'หมายเงิน')+' · '+h(offName(a.officer_id))+' · '+(Number(a.amount)>0?'+':'')+h(a.amount)+' บาท · '+h(a.reason)+' <button type="button" class="btn btn-sm" data-adel="'+i+'">ลบ</button></p>').join('');
@@ -194,6 +209,7 @@
   const rkOut=r=>r.rk?{rk:r.rk}:{};
   function payload(){
    const t=types(),body={pay_date:payDate(),types:t,seats:Number($('#frN').value),adjustments:adj,decisions:decList().filter(x=>t.includes(x.round_type))};
+   if(cadd){body.carry_add=cadd.amount;body.carry_note=cadd.note;}
    if(t.includes('FREE')){body.free_from=$('#frFrom').value;body.free_to=$('#frTo').value;}
    if(t.includes('PAID')&&F.f30){const dec={};F.f30.secs.forEach(s=>{const id=officerOf(s.raw);dec[id]=(dec[id]||0)+s.total;});
     body.f30={digest:F.f30.digest,rows:F.f30.rows.map(r=>Object.assign({officer_id:officerOf(r.raw),date:r.date,amount:amt(r.c)},keyOut(r),rkOut(r))),declared:Object.keys(dec).map(k=>({officer_id:k,amount:amt(dec[k])}))};}
@@ -295,11 +311,11 @@
    }).join('');
    return '<div class="tbl-wrap"><table class="fr-otbl"><thead><tr><th>ผู้ส่งหมาย <span class="tiny muted">(กดชื่อเพื่อดูเลขคดี)</span></th><th class="n">หมาย</th><th class="n">ยอดรวม</th><th class="n">60%</th><th class="n">40%</th><th>ตรวจยอด / เบิกซ้ำ</th></tr></thead><tbody>'+
     (body||'<tr><td colspan="6"><p class="note" style="margin:0">ไม่พบเลขคดีตามตัวกรอง/คำค้น</p></td></tr>')+
-    '</tbody><tfoot><tr><td><b>รวม</b></td><td class="n"></td><td class="n"><b>'+money(sp.total_c)+'</b></td><td class="n"><b>'+money(sp.c60)+'</b></td><td class="n"><b>'+money(sp.pool40_c)+'</b></td><td>'+verCell(r,sumVer(r.verify||[]))+'</td></tr></tfoot></table></div>'+
+    '</tbody><tfoot><tr class="fr-tot"><td><b>รวม</b></td><td class="n"></td><td class="n" data-l="ยอดรวม"><b>'+money(sp.total_c)+'</b></td><td class="n" data-l="60%"><b>'+money(sp.c60)+'</b></td><td class="n" data-l="40%"><b>'+money(sp.pool40_c)+'</b></td><td>'+verCell(r,sumVer(r.verify||[]))+'</td></tr></tfoot></table></div>'+
     (narrow?'<p class="tiny muted" style="margin:6px 2px 0">แสดง '+shown+' คนที่มีรายการตรงตัวกรอง</p>':'');
   }
   function roundHtml(r,d){
-   const sp=r.split,ty=r.round_type==='FREE',cr=caseRows(r),n={ALL:cr.length,CHK:0,SPLIT:0,NO25:0};
+   const sp=r.split,ty=r.round_type==='FREE',ce=d.carry_edit&&d.carry_edit.round_type===r.round_type?d.carry_edit:null,cr=caseRows(r),n={ALL:cr.length,CHK:0,SPLIT:0,NO25:0};
    cr.forEach(c=>{const k=CAT[c.st];if(n[k]!==undefined)n[k]++;});
    const chips=[['ALL','ทั้งหมด'],['CHK','ต้องตรวจ'],['SPLIT','หลายใบเสร็จ'],['NO25',r.round_type==='PAID'?'ไม่พบในแบบ 25':'ตรวจซ้ำไม่ได้']].filter(([k])=>k==='ALL'||n[k]);
    return '<section class="clay panel fr-round" data-rt="'+r.round_type+'"><h3>'+h(ty?'หมายศาล (หมายฟรี · เงินนอกงบประมาณ ตามแบบ 25)':'หมายเงิน (หมายมีเงิน · ตามแบบ 30)')+' · จ่ายวันที่ '+h(o.date(d.pay_date))+'</h3>'+
@@ -307,7 +323,8 @@
     '<div class="fr-tools"><div class="fr-chips" role="group" aria-label="ตัวกรองเลขคดี">'+chips.map(([k,t])=>'<button type="button" class="btn btn-sm'+(V.filter===k?' btn-g':'')+'" data-flt="'+k+'" aria-pressed="'+(V.filter===k)+'">'+t+' '+n[k]+'</button>').join('')+'</div>'+
     '<input class="inp fr-find" id="frFind" maxlength="40" placeholder="ค้นเลขคดี เช่น ผบ123/2569" value="'+h(V.q)+'" aria-label="ค้นเลขคดีในรอบนี้"><button type="button" class="btn btn-sm" data-xls="1">ส่งออก Excel</button></div>'+
     '<div id="frRoundBox">'+roundBody(r,d)+'</div>'+
-    '<div class="fr-sum"><div><span>40% รวม</span><b>'+money(sp.pool40_c)+'</b></div><div><span>เศษยกมา</span><b>'+money(sp.carry_in_c)+'</b></div><div><span>รวมแบ่ง</span><b>'+money(sp.pool_c)+'</b></div><div><span>คนนั่ง</span><b>'+sp.seats+'</b></div><div class="fr-big"><span>ได้คนละ</span><b>'+money(sp.per_seat_c)+'</b></div><div><span>จ่ายแบ่ง</span><b>'+money(sp.paid_out_c)+'</b></div><div><span>เศษยกไป</span><b>'+money(sp.carry_out_c)+'</b></div></div></section>';
+    '<div class="fr-sum"><div><span>40% รวม</span><b>'+money(sp.pool40_c)+'</b></div><div class="fr-carry"><span>เศษยกมา</span><b>'+money(sp.carry_in_c)+'</b>'+(ce?'<small>'+money(ce.from_c)+' '+(ce.add_c>0?'+ ':'− ')+money(Math.abs(ce.add_c))+' (บวกเศษ)</small>':'')+'</div><div class="fr-total"><span>รวมยอดเงิน</span><b>'+money(sp.pool_c)+'</b></div><div><span>คนนั่ง</span><b>'+sp.seats+'</b></div><div class="fr-big"><span>ได้คนละ</span><b>'+money(sp.per_seat_c)+'</b></div><div><span>จ่ายแบ่ง</span><b>'+money(sp.paid_out_c)+'</b></div><div class="fr-carry"><span>เศษยกไป</span><b>'+money(sp.carry_out_c)+'</b></div></div>'+
+    (ce?'<p class="note a" style="margin:8px 0 0">บวกเศษยกมา '+(ce.add_c>0?'+':'')+money(ce.add_c)+' บาท · เหตุผล: '+h(ce.note)+'</p>':'')+'</section>';
   }
   /* ③ ต้องตรวจ — ตัดสินทีละรายการ: เบิก (หมายใหม่/ตรวจแล้วถูกต้อง) หรือ หักออก (เบิกซ้ำจริง) */
   function dupHtml(r,d){
@@ -334,6 +351,7 @@
    const rep=d.replace.length,blocked=d.blockers.length,left=d.undecided||0;
    if(!d.rounds.some(r=>r.round_type===V.type))V.type=(d.rounds.find(r=>r.undecided)||d.rounds[0]||{}).round_type||'';
    const r=curRound(d);
+   const r0=d.rounds[0];cbase=d.carry_edit?{from_c:d.carry_edit.from_c,add_c:d.carry_edit.add_c,to_c:d.carry_edit.to_c,from_round:d.carry_edit.from_round}:r0?{from_c:r0.carry_in_c,from_round:r0.carry_from?r0.carry_from.round_id:''}:null;drawCarry();
    steps(blocked?2:left?3:4);
    const info=new Set(d.info||[]),main=d.warnings.filter(w=>!info.has(w)&&!/อาจเบิกซ้ำ/.test(w)),side=d.warnings.filter(w=>info.has(w));
    const tabs=d.rounds.length>1?'<nav class="fr-tabs fr-ttabs clay" role="tablist" aria-label="ประเภทหมาย">'+d.rounds.map(x=>'<button type="button" role="tab" data-vt="'+x.round_type+'" class="'+(x.round_type===V.type?'on':'')+'" aria-selected="'+(x.round_type===V.type)+'">'+(x.round_type==='FREE'?'หมายฟรี (หมายศาล)':'หมายเงิน (หมายมีเงิน)')+' <span class="'+(x.undecided?'fr-ng':'fr-ok')+'">'+(x.undecided?'⚠ '+x.undecided:'✓')+'</span><br><small>'+money(x.split.total_c)+' บาท · คนละ '+money(x.split.per_seat_c)+'</small></button>').join('')+'</nav>':'';
@@ -374,7 +392,7 @@
    d.rounds.forEach(r=>{const lab=r.round_type==='FREE'?'หมายฟรี':'หมายเงิน',sp=r.split;
     sp.lines.forEach(l=>sum.push([lab,((d.names||{})[l.officer_id]||{}).name||offName(l.officer_id),r.round_type==='FREE'?l.n_budget:l.n_paid,l.total_c/100,l.c60/100,l.c40/100]));
     sum.push([lab,'รวม','',sp.total_c/100,sp.c60/100,sp.pool40_c/100]);
-    sum.push([lab,'40% รวม '+amt(sp.pool40_c)+' · เศษยกมา '+amt(sp.carry_in_c)+' · คนนั่ง '+sp.seats+' · ได้คนละ '+amt(sp.per_seat_c)+' · เศษยกไป '+amt(sp.carry_out_c)]);sum.push([]);
+    sum.push([lab,'40% รวม '+amt(sp.pool40_c)+' · เศษยกมา '+amt(sp.carry_in_c)+(d.carry_edit&&d.carry_edit.round_type===r.round_type?' (บวกเศษ '+amt(d.carry_edit.add_c)+' · '+d.carry_edit.note+')':'')+' · รวมยอดเงิน '+amt(sp.pool_c)+' · คนนั่ง '+sp.seats+' · ได้คนละ '+amt(sp.per_seat_c)+' · เศษยกไป '+amt(sp.carry_out_c)]);sum.push([]);
     const rows=[['ผู้ส่งหมาย','เลขคดี','วันที่','เลขที่ใบเสร็จ','ยอด (บาท)','สถานะ','เหตุที่ต้องตรวจ']];
     caseRows(r).slice().sort((a,b)=>a.off.localeCompare(b.off)||a.row.date.localeCompare(b.row.date)).forEach(c=>rows.push([((d.names||{})[c.off]||{}).name||offName(c.off),c.row.cs||'',o.date(c.row.date),c.row.rn||'',c.row.c/100,ST[c.st][1].replace(/^[✓⚠]\s*/,''),c.dup?(WHY[c.dup.reason]||''):'']));
     XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),lab);});
@@ -400,7 +418,7 @@
    m.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>o.round(b.dataset.open));
    $('#frXls').onclick=()=>exportXlsx(d,r);
    $('#frGoHist').onclick=()=>{H.type=r.rounds[r.rounds.length-1].round.round_type||'FREE';H.round=null;H.q='';showTab('hist');};
-   $('#frAgain').onclick=()=>{F.f30=null;F.f25=null;errs.length=0;adj=[];dec.FREE={};dec.PAID={};drawAdj();last=null;saved=null;$('#frFrom').value='';$('#frTo').value='';$('#frPay').innerHTML='';init=null;redo={};
+   $('#frAgain').onclick=()=>{F.f30=null;F.f25=null;errs.length=0;adj=[];cadd=null;cbase=null;$('#frCA').value='';$('#frCR').value='';drawCarry();dec.FREE={};dec.PAID={};drawAdj();last=null;saved=null;$('#frFrom').value='';$('#frTo').value='';$('#frPay').innerHTML='';init=null;redo={};
     initP=o.api('file_round_preview',{init:true}).then(x=>{init=x;return x;});initP.then(()=>setup()).catch(e=>o.toast(e.message));};
   }
 
