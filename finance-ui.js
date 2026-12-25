@@ -1,5 +1,6 @@
 /* 0.7.52: read-only fiscal overview and finance group inspection. */
 (function(){'use strict';
+ const homeCache={};   // 0.7.60 เฉพาะในหน่วยความจำของหน้านี้ ล้างเมื่อออกจากระบบ
  const h=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=v=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2}):'ยังไม่มีข้อมูล';
  const n=v=>Number(v||0).toLocaleString('th-TH');
@@ -12,13 +13,18 @@
    '<label>ปีงบประมาณ<input id="fvFy" class="inp" inputmode="numeric" pattern="25[0-9]{2}" maxlength="4" required value="'+h(o.fy)+'"></label>'+
    (!isHome?'<label>ผู้ส่งหมาย<select id="fvOfficer" class="sel"><option value="">ทุกคนตามสิทธิ์</option></select></label><label>ประเภท<select id="fvType" class="sel"><option value="BUDGET">หมายฟรี · งบประมาณ</option><option value="PAID">หมายมีเงิน · นอกงบประมาณ</option><option value="">ทั้งสองประเภท</option></select></label><label>สถานะ<select id="fvState" class="sel"><option value="">ทุกสถานะ</option><option value="OPEN">ยังไม่พบหลักฐานจ่ายครบ</option>'+Object.keys(states).map(k=>'<option value="'+k+'">'+h(states[k])+'</option>').join('')+'</select></label><label>เลขคดี / รหัสหน่วย / ใบเสร็จ<input id="fvQuery" class="inp" type="search"></label><label>อำเภอ / ตำบล / หมู่<input id="fvArea" class="inp" type="search"></label><label>ส่งตั้งแต่<input id="fvFrom" class="inp" type="date"></label><label>ส่งถึง<input id="fvTo" class="inp" type="date"></label>':'')+
    '<button class="btn btn-g" type="submit">'+(isHome?'แสดงยอด':'ค้นหาและตรวจกลุ่ม')+'</button></form><p id="fvError" class="note r hidden" role="alert"></p><p id="fvStatus" class="small" role="status" aria-live="polite"></p><div id="fvBody"></div></div>';
-  function filters(){const d={view:'FINANCE',fy:$('#fvFy').value.trim(),summary_only:isHome,page:page};if(!isHome)Object.assign(d,{officer_id:$('#fvOfficer').value,pay_type:$('#fvType').value,state:$('#fvState').value,q:$('#fvQuery').value.trim(),area:$('#fvArea').value.trim(),from:$('#fvFrom').value,to:$('#fvTo').value});return d;}
-  async function load(){
+  function filters(){const d={view:'FINANCE',fy:$('#fvFy').value.trim(),summary_only:isHome,page:page};if(isHome)d.bundle=true;if(!isHome)Object.assign(d,{officer_id:$('#fvOfficer').value,pay_type:$('#fvType').value,state:$('#fvState').value,q:$('#fvQuery').value.trim(),area:$('#fvArea').value.trim(),from:$('#fvFrom').value,to:$('#fvTo').value});return d;}
+  const same=(a,b)=>{const x=v=>JSON.stringify(Object.assign({},v,{checked_at:''}));return x(a)===x(b);};
+  const stamp=d=>'ปีงบประมาณ '+d.fy+' · '+date(d.from)+' ถึง '+date(d.to)+' · ข้อมูล ณ '+date(String(d.checked_at).slice(0,10))+' '+String(d.checked_at).slice(11,16)+' น.';
+  async function load(fresh){
    const ticket=++generation;$('#fvStatus').textContent='กำลังอ่านหลักฐานล่าสุด…';$('#fvError').classList.add('hidden');$('#fvBody').classList.add('fv-stale');$('#fvBody').querySelectorAll('button').forEach(b=>b.disabled=true);
-   try{const d=await o.api('workbench',filters());if(ticket!==generation||!m.isConnected)return;snapshot=d;o.setFy(d.fy);
+   const ck=isHome?(o.user||'')+'|'+$('#fvFy').value.trim():'',old=isHome&&fresh!==true?homeCache[ck]:null;
+   if(old){snapshot=old;o.setFy(old.fy);$('#fvBody').classList.remove('fv-stale');overview(old);$('#fvStatus').textContent=stamp(old)+' · กำลังปรับให้ล่าสุด…';}
+   try{const d=await o.api('workbench',Object.assign(filters(),fresh===true?{fresh:true}:{}));if(ticket!==generation||!m.isConnected)return;const unchanged=old&&same(old,d);snapshot=d;o.setFy(d.fy);
+    if(isHome){homeCache[ck]=d;if(unchanged){$('#fvStatus').textContent=stamp(d);if(o.after)o.after(d.fy);return;}}
     if(!isHome){const chosen=$('#fvOfficer').value;$('#fvOfficer').innerHTML='<option value="">ทุกคนตามสิทธิ์</option>'+d.officers.map(x=>'<option value="'+h(x.id)+'">'+h(x.name)+'</option>').join('');$('#fvOfficer').value=chosen||d.scope_officer||'';}
-    $('#fvStatus').textContent='ปีงบประมาณ '+d.fy+' · '+date(d.from)+' ถึง '+date(d.to)+' · อ่านข้อมูลล่าสุด '+date(d.checked_at);
-    $('#fvBody').classList.remove('fv-stale');if(isHome)await overview(d);else renderGroups(d);
+    $('#fvStatus').textContent=stamp(d);
+    $('#fvBody').classList.remove('fv-stale');if(isHome){await overview(d);if(o.after&&ticket===generation&&m.isConnected)o.after(d.fy);}else renderGroups(d);
    }catch(e){if(ticket!==generation||!m.isConnected)return;$('#fvError').textContent='อ่านยอดไม่สำเร็จ: '+e.message+' กดแสดงยอดหรือค้นหาเพื่อลองใหม่';$('#fvError').classList.remove('hidden');$('#fvStatus').textContent='ข้อมูลเดิมยังไม่ได้ยืนยันว่าเป็นข้อมูลล่าสุด';}
   }
   function round(r){return r?'<b class="fv-money">'+money(r.amount)+' <small>บาท</small></b><span>วันที่จ่ายจริง '+h(date(r.payment_date))+'</span><span>วันที่รอบ '+h(date(r.pay_date))+'</span><button class="btn btn-xs" type="button" data-fv-round="'+h(r.round_id)+'">ดูรอบ '+h(r.round_id)+'</button>':'<span class="muted">ยังไม่มีรอบที่บันทึกจ่ายจริง</span>';}
@@ -26,7 +32,7 @@
   function registerCard(k,t){return '<section class="clay panel fv-register"><h3>'+h(types[k])+'</h3><div class="fv-count">'+n(t.imported_count)+' <small>ฉบับในทะเบียน</small></div><p>มีผลส่งแล้ว '+n(t.delivered_count)+' ฉบับ'+(t.split_count?' · เป็นฉบับแยก '+n(t.split_count)+' ฉบับ':'')+'</p><p>'+(k==='BUDGET'?'ราคาบัญชีศาลแบบ 18 / ราคาต้นทางที่บันทึก':'ราคาต้นทางของทะเบียนหมาย')+' '+money(t.source_amount)+' บาท'+(t.missing_source_amount?' · ยังไม่มีราคาต้นทาง '+n(t.missing_source_amount)+' ฉบับ':'')+'</p><div class="fv-balance"><b>ยังไม่เข้ารอบ / ต้องตรวจ '+n(t.open_count)+' ฉบับ</b><span>ส่งแล้ว '+n(t.ready_count)+' · รอผลส่ง '+n(t.wait_count)+' · ต้องตรวจ '+n(t.review_count)+'</span><strong>'+money(t.ready_amount)+' บาท</strong><span>'+(k==='BUDGET'?'ประมาณการหมายฟรีพร้อมตรวจเสนอเบิก ตามหน่วยที่ระบบคำนวณ':'ประมาณการหมายมีเงินส่งแล้ว ที่ยังไม่พบในบัญชีจ่าย')+'</span></div><p class="small">พบหลักฐานจ่าย '+n(t.paid_count)+' · อยู่ในรอบรอจ่าย '+n(t.round_count)+' · ไม่เบิก '+n(t.noclaim_count)+' ฉบับ</p>'+(k==='PAID'?'<p class="note">บัญชีจ่ายที่ยังไม่จัดรอบ '+n(t.ledger_unallocated_count)+' รายการ / '+money(t.ledger_unallocated_amount)+' บาท — ต้องตรวจบัญชีเดิมก่อน ไม่ถือเป็นยอดเบิกใหม่</p>':'')+'<button type="button" class="btn" data-fv-type="'+k+'">ดูหมายและกลุ่มที่การเงิน</button></section>';}
   async function overview(d){
    $('#fvBody').innerHTML='<p class="note g">ยอดจ่ายใช้รอบที่ยืนยันและบันทึกจ่ายจริงแล้วในปีงบที่เลือก เรียงรอบล่าสุดตามวันจ่ายจริง (หากไม่มี ใช้วันรอบ) ไม่นับรอบยกเลิก</p><div class="fv-two">'+payCard('BUDGET',d.types.BUDGET)+payCard('PAID',d.types.PAID)+'</div><section class="clay panel fv-total"><span>จ่ายจริงสะสมรวมทั้งสองประเภท · ปีงบ '+h(d.fy)+'</span><strong>'+money(d.total_paid)+' บาท</strong><p>งบประมาณ '+money(d.types.BUDGET.paid)+' + นอกงบประมาณ '+money(d.types.PAID.paid)+' บาท</p></section><h3>ข้อมูลที่นำเข้า และหมายที่ยังไม่เข้ารอบ</h3><p class="small">จำนวนจากทะเบียนกลางที่รวมแบบ 50 / 42 / 18 และเทียบบัญชี 25 / 30 แล้ว ไม่บวกจำนวนไฟล์ซ้ำ ยอดนำเข้าอิงปีงบของหมาย ส่วนยอดจ่ายอิงปีงบของรอบ ยอดอ้างอิงของหมายที่รวมหน่วยอาจต่างจากยอดเบิกจริง จึงไม่นำมาบวกกับยอดจ่ายสะสม</p><div class="fv-two">'+registerCard('BUDGET',d.types.BUDGET)+registerCard('PAID',d.types.PAID)+'</div><div class="row"><button type="button" class="btn" data-fv-go="financial">เปิดหน้าการเงิน</button><button type="button" class="btn" data-fv-go="overview">ทะเบียนเจ้าพนักงาน</button><button type="button" class="btn" data-fv-go="workbench">ตรวจหลักฐานและส่วนต่าง</button></div><section class="fv-old"><h3>สถิติหมาย · รูปแบบเดิม</h3><div id="fvLegacy"><span class="spin"></span> กำลังโหลดสถิติหมาย…</div></section>';
-   bind();if(o.legacy){const box=$('#fvLegacy');try{await o.legacy(box);}catch(e){if(box.isConnected)box.textContent='โหลดสถิติหมายไม่สำเร็จ: '+e.message;}}
+   bind();if(o.legacy){const box=$('#fvLegacy');try{await o.legacy(box,d.bundle);}catch(e){if(box.isConnected)box.textContent='โหลดสถิติหมายไม่สำเร็จ: '+e.message;}}
   }
   function group(g){
    return '<article class="clay panel fv-group"><div class="fv-group-head"><div><span class="fv-badge fv-'+h(g.state.toLowerCase())+'">'+h(states[g.state]||g.state)+'</span><h3>'+h(g.officer)+' · '+h(types[g.pay_type])+'</h3><p>'+h(g.area)+'</p><p>วันส่ง '+h(g.multiple_days?'หลายวัน · ดูแยกรายหมาย':date(g.delivered_date))+'</p></div><div class="fv-group-money"><strong>'+money(g.amount)+' <small>บาท / กลุ่ม</small></strong><span>'+h(g.amount_basis)+'</span><span>'+n(g.linked_count)+' ฉบับที่ผูกได้ · รวมเงินครั้งเดียว</span></div></div><p class="small">รหัสรายการ '+h(g.reference)+' · '+h(rules[g.rule_code]||g.rule_basis)+(g.rule_code?' ('+h(g.rule_code)+')':'')+'</p>'+
@@ -47,8 +53,8 @@
    m.querySelectorAll('[data-fv-go]').forEach(b=>b.onclick=()=>o.go(b.dataset.fvGo));m.querySelectorAll('[data-fv-round]').forEach(b=>b.onclick=()=>o.round(b.dataset.fvRound));m.querySelectorAll('[data-fv-type]').forEach(b=>b.onclick=()=>o.openType(b.dataset.fvType));
    m.querySelectorAll('[data-fv-detail]').forEach(b=>b.onclick=async()=>{const ticket=generation,box=$('#fvDetail');box.textContent='กำลังอ่านประวัติหมาย…';try{const d=await o.api('tracking',{fy:snapshot.fy,register_view:true,detail_uid:b.dataset.fvDetail});if(ticket!==generation||!box.isConnected)return;box.innerHTML=o.detail(d.detail);box.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){if(ticket===generation&&box.isConnected)box.textContent='อ่านหลักฐานไม่สำเร็จ: '+e.message;}});
   }
-  $('#fvForm').onsubmit=e=>{e.preventDefault();page=1;load();};if(!isHome&&o.payType)$('#fvType').value=o.payType;
-  return load();
+  $('#fvForm').onsubmit=e=>{e.preventDefault();page=1;load(true);};if(!isHome&&o.payType)$('#fvType').value=o.payType;
+  const shown=isHome&&homeCache[(o.user||'')+'|'+$('#fvFy').value.trim()],run=load();return shown?undefined:run;   // แสดงผลที่จำไว้แล้ว ไม่ต้องให้หน้ารอ (กันหน้าจอกระพริบ)
  }
- window.NoticeFinance={mount};
+ window.NoticeFinance={mount,clear:()=>Object.keys(homeCache).forEach(k=>delete homeCache[k])};
 })();

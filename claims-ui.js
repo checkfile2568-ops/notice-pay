@@ -8,7 +8,10 @@
  // ลำดับ = ลำดับงานของการเงิน
  const ST=[['READY','ส่งแล้ว รอเบิก','ยังไม่อยู่ในรอบเบิก'],['ROUND','อยู่ในรอบ รอจ่าย','ยืนยันรอบแล้ว ยังไม่บันทึกจ่าย'],['PAID','เบิกจ่ายแล้ว','บันทึกจ่ายจริงแล้ว'],['CHECK','ต้องตรวจ','หลักฐานไม่ครบ'],['WAIT','ยังไม่มีผลส่ง','ยังเบิกไม่ได้'],['NOCLAIM','ไม่เบิกจ่าย','ปิดไม่เบิก']];
  const label=Object.fromEntries(ST.map(x=>[x[0],x[1]])),TYPE={F:'หมายฟรี',P:'หมายมีเงิน'};
- const cache={};   // หน่วยความจำของแท็บนี้เท่านั้น ไม่เก็บลงเครื่อง
+ const cache={},waiting={};   // หน่วยความจำของแท็บนี้เท่านั้น ไม่เก็บลงเครื่อง
+ // 0.7.60 โหลดเตรียมไว้หลังหน้าแรกแสดงแล้ว · เปิดหน้านี้ระหว่างเตรียมจะใช้คำขอเดียวกัน ไม่ขอซ้ำ
+ function prefetch(o){const k=o.user+'|'+o.fy;if(cache[k]||waiting[k])return waiting[k]||Promise.resolve();
+  const p=o.api('workbench',{view:'CLAIMS',fy:o.fy}).then(d=>{if(waiting[k]===p){cache[k]=d;delete waiting[k];}return d;},e=>{if(waiting[k]===p)delete waiting[k];throw e;});waiting[k]=p;return p;}
  function unpack(d){return d.rows.map((a,i)=>{const o={i:i};d.cols.forEach((k,j)=>o[k]=a[j]);o.reason=d.reasons[o.reason]||'';o.flat=flat(o.case_no);return o;});}
  function mount(o){
   const m=o.main,$=s=>m.querySelector(s),date=v=>o.date(v)||'—',key=()=>o.user+'|'+V.fy;
@@ -74,15 +77,15 @@
    m.querySelectorAll('[data-cl-type]').forEach(b=>b.onclick=()=>{V.type=b.dataset.clType;const r=V.round&&rd(V.round);if(r&&V.type&&r.type!==V.type){V.round='';$('#clRoundSel').value='';}draw();});
    draw();}
   const at=d=>'ข้อมูล ณ '+date(String(d.checked_at).slice(0,10))+' '+String(d.checked_at).slice(11,16)+' น.';
-  async function load(){const id=++seq,k=key(),old=cache[k];if(old&&(!D||D.fy!==V.fy)){show(old);}
+  async function load(fresh){const id=++seq,k=key(),old=cache[k];if(old&&(!D||D.fy!==V.fy)){show(old);}
    if(D&&D.fy!==V.fy){D=null;$('#clBody').innerHTML='<section class="clay panel"><span class="spin"></span> กำลังโหลดปีงบ '+h(V.fy)+'…</section>';}
    $('#clAt').textContent=old?at(old)+' · กำลังปรับให้ล่าสุด…':'กำลังโหลด…';$('#clReload').disabled=true;
-   try{const d=await o.api('workbench',{view:'CLAIMS',fy:V.fy});cache[k]=d;if(id!==seq||!m.isConnected)return;o.setFy(d.fy);const a=document.activeElement&&document.activeElement.id,pos=a==='clQ'?$('#clQ').selectionStart:0;if(a==='clQ')V.q=$('#clQ').value.trim();show(d);if(a==='clQ'){$('#clQ').focus();$('#clQ').setSelectionRange(pos,pos);}$('#clAt').textContent=at(d);}
+   try{const w=fresh!==true&&waiting[k],d=w?await w.catch(()=>o.api('workbench',{view:'CLAIMS',fy:V.fy})):await o.api('workbench',Object.assign({view:'CLAIMS',fy:V.fy},fresh===true?{fresh:true}:{}));cache[k]=d;if(id!==seq||!m.isConnected)return;o.setFy(d.fy);const a=document.activeElement&&document.activeElement.id,pos=a==='clQ'?$('#clQ').selectionStart:0;if(a==='clQ')V.q=$('#clQ').value.trim();show(d);if(a==='clQ'){$('#clQ').focus();$('#clQ').setSelectionRange(pos,pos);}$('#clAt').textContent=at(d);}
    catch(e){if(id!==seq||!m.isConnected)return;$('#clErr').textContent='โหลดรายการหมายไม่สำเร็จ: '+e.message+(D?' · ที่แสดงอยู่เป็นข้อมูลก่อนหน้า ยังไม่ใช่ล่าสุด':' · กด "โหลดใหม่" เพื่อลองอีกครั้ง');$('#clErr').classList.remove('hidden');$('#clAt').textContent=D?at(D):'';if(!D)$('#clBody').innerHTML='';}
    finally{if(id===seq&&m.isConnected)$('#clReload').disabled=false;}}
-  $('#clReload').onclick=load;
+  $('#clReload').onclick=()=>load(true);
   $('#clFy').onchange=()=>{const v=$('#clFy').value.trim();if(!/^25\d{2}$/.test(v)){$('#clErr').textContent='ระบุปีงบประมาณ พ.ศ. 4 หลัก';$('#clErr').classList.remove('hidden');return;}V.fy=v;V.round='';load();};
-  return load();
+  const shown=cache[key()],run=load();return shown?undefined:run;   // แสดงผลที่จำไว้แล้ว ไม่ต้องให้หน้ารอ (กันหน้าจอกระพริบ)
  }
- window.NoticeClaims={mount:mount,clear:()=>Object.keys(cache).forEach(k=>delete cache[k])};
+ window.NoticeClaims={mount:mount,prefetch:prefetch,clear:()=>[cache,waiting].forEach(c=>Object.keys(c).forEach(k=>delete c[k]))};
 })();

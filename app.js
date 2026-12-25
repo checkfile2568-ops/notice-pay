@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const C = window.NP_CONFIG || {};
-  const UI_VERSION = '0.7.59';
+  const UI_VERSION = '0.7.60';
   let navEpoch = 0;
   const requestKeys = new Map();
   const $ = (s, el) => (el || document).querySelector(s);
@@ -289,9 +289,9 @@
     const counted = BOOT.on; if (counted) BOOT.started++;
     try { return await apiRaw(action, body); } finally { if (counted) BOOT.done++; }
   }
-  async function apiRaw(action, body) {
+  async function apiRaw(action, body, background) {
     if (!C.API_URL || /วางลิงก์/.test(C.API_URL)) throw Object.assign(new Error('ยังไม่ได้ตั้งค่า API_URL ใน config.js'), { code: 'CONFIG' });
-    const epoch = navEpoch;
+    const epoch = navEpoch, owner = S.token;
     const payload = Object.assign({}, body || {});
     const writing = ['free_check_save','import_commit','payout_confirm','payout_cancel','payout_noclaim','review_resolve','round_payment','round_payment_bulk','ledger_reconcile','ledger_outside','change_decide','change_decide_bulk','adjust_void','payout_draft','claim_confirm','file_round_confirm'].includes(action) || (['ledger_import','inhand_dates'].includes(action) && payload.commit);
     const retryKey = writing ? action + ':' + JSON.stringify(payload) : '';
@@ -316,6 +316,7 @@
       throw err;
     }
     if (writing) requestKeys.delete(retryKey);
+    if (background) { if (owner !== S.token) throw Object.assign(new Error('เปลี่ยนผู้ใช้แล้ว'), { code: 'VIEW_CHANGED' }); return j.data; }   // 0.7.60 โหลดเตรียม: เปลี่ยนหน้าได้ แต่ห้ามข้ามผู้ใช้
     if (epoch !== navEpoch && !['login','logout','ping','operation_resume'].includes(action)) throw Object.assign(new Error('เปลี่ยนหน้าแล้ว'), { code: 'VIEW_CHANGED' });
     return j.data;
   }
@@ -407,7 +408,7 @@
     } finally { S.busy = false; }
   }
   function backToLogin() {
-    if(window.NP_EXPORT)window.NP_EXPORT.clear();if(window.NoticeClaims)window.NoticeClaims.clear();
+    if(window.NP_EXPORT)window.NP_EXPORT.clear();if(window.NoticeClaims)window.NoticeClaims.clear();if(window.NoticeFinance&&window.NoticeFinance.clear)window.NoticeFinance.clear();
     navEpoch++; closeQuickSearch(); ['qs','printArea'].forEach((id) => { const e = document.getElementById(id); if (e) e.remove(); });
     resetImport(); delete IM.meta; requestKeys.clear(); S.fy = ''; S.calcMode = 'ALL'; S.pin = ''; S.busy = false;
     S.token = ''; S.user = null; S.pick = null;
@@ -655,7 +656,8 @@
       (period.result_to&&period.result_to!==period.to?'<small class="data-coverage muted">ผลส่งถึง '+esc(fileDateShort(period.result_to))+'</small>':'');
   }
   RENDER.home = async (m) => {
-    const d = await api('dashboard', { fy: S.fy });
+    const pre = m.npBundle || null; m.npBundle = null;   // 0.7.60 ข้อมูลที่แนบมากับยอดหน้าแรก
+    const d = pre && pre.dashboard ? pre.dashboard : await api('dashboard', { fy: S.fy });
     S.fy = d.fy;
     const t = d.totals;
     const fySel = '<label class="small muted" for="fy">ปีงบประมาณ</label> <select id="fy" class="sel">' +
@@ -702,7 +704,7 @@
       '<span class="muted">· กราฟเส้น = จำนวนหมายที่ส่งแล้วรายสัปดาห์</span></div></div>' +
       '</div></div><div id="fcBox" aria-live="polite"></div>';
     $('#fy').addEventListener('change', (e) => { S.fy = e.target.value; go('home'); });
-    loadFreeClaim($('#fcBox'), d.fy);
+    if (pre && pre.free_claim) { const fb = $('#fcBox'); if (fb) fb.innerHTML = freeClaimHtml(pre.free_claim); } else loadFreeClaim($('#fcBox'), d.fy);
     m.querySelectorAll('[data-go]').forEach((b2) => b2.addEventListener('click', () => go(b2.dataset.go)));
     countUp(m);
     // กรองตารางตามสีที่เลือก
@@ -3493,10 +3495,20 @@
   // Four work areas, with original financial actions and permission checks retained.
   const financeOptions=m=>({main:m,api:api,date:thDate,detail:registerDetailHtml,fy:S.fy||thaiFyNow(),setFy:fy=>S.fy=fy,go:go,
     round:id=>{S.payoutSub='round:'+id;go('payout');},openType:type=>{S.financeType=type;go('financial');}});
+  /* 0.7.60 หลังหน้าแรกแสดงครบ เตรียมกลุ่มเบิกจ่ายและรอบเบิกทีละรายการ · พลาดได้ หน้านั้นจะโหลดเองตามปกติ */
+  let warming=null;
+  const warmPages=fy=>{
+    if(viewerOnly()||!window.NoticeClaims||warming===S.token+fy)return;
+    const mine=warming=S.token+fy,bg=(a,b)=>apiRaw(a,b,true);
+    setTimeout(async()=>{try{if(!S.token||warming!==mine)return;await NoticeClaims.prefetch({api:bg,fy:String(fy),user:S.user.code||S.user.name});if(S.token&&warming===mine)await bg('payout_list',{});}catch(e){if(warming===mine)warming=null;}},300);
+  };
   RENDER.home=async m=>{
     if(viewerOnly())return RENDER.stats(m);
     if(!window.NoticeFinance)throw Error('โหลดหน้าสรุปไม่ครบ กรุณาโหลดหน้าใหม่');
-    return NoticeFinance.mount(Object.assign(financeOptions(m),{mode:'overview',legacy:box=>RENDER.stats(box)}));
+    let drawn=false;
+    return NoticeFinance.mount(Object.assign(financeOptions(m),{mode:'overview',user:S.user.code||S.user.name,after:warmPages,legacy:async(box,b)=>{box.npBundle=b||null;await RENDER.stats(box);
+      // วาดใหม่เมื่อข้อมูลเปลี่ยน: แสดงกราฟทันที ไม่รอเอฟเฟกต์เลื่อนหน้าจอ
+      if(drawn){glueThai(box);const h=box.querySelector('.hero');if(h)drawBars(h);}else{drawn=true;reveal(box);}}}));
   };
   RENDER.financial=async m=>{
     if(viewerOnly())return RENDER.compensation(m);
