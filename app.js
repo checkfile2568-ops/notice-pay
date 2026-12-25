@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const C = window.NP_CONFIG || {};
-  const UI_VERSION = '0.7.57';
+  const UI_VERSION = '0.7.59';
   let navEpoch = 0;
   const requestKeys = new Map();
   const $ = (s, el) => (el || document).querySelector(s);
@@ -407,7 +407,7 @@
     } finally { S.busy = false; }
   }
   function backToLogin() {
-    if(window.NP_EXPORT)window.NP_EXPORT.clear();
+    if(window.NP_EXPORT)window.NP_EXPORT.clear();if(window.NoticeClaims)window.NoticeClaims.clear();
     navEpoch++; closeQuickSearch(); ['qs','printArea'].forEach((id) => { const e = document.getElementById(id); if (e) e.remove(); });
     resetImport(); delete IM.meta; requestKeys.clear(); S.fy = ''; S.calcMode = 'ALL'; S.pin = ''; S.busy = false;
     S.token = ''; S.user = null; S.pick = null;
@@ -423,11 +423,12 @@
   const PRIVACY_TH = 'ระบบไม่เก็บชื่อคู่ความ · ไม่รับคอลัมน์โจทก์/จำเลย';
   const viewerOnly = () => S.user && S.user.roles.length > 0 && S.user.roles.every((x) => x === 'VIEWER');
   /* 0.7.32: 7 กลุ่มงาน ใช้เส้นทางและสิทธิ์เดิม */
+  /* 0.7.58 เปลี่ยนชื่อเมนู: ติดตามหมาย → กลุ่มเบิกจ่าย (เปิดที่ "รายการหมาย") · การเงิน 60/40 → รอบเบิก */
   /* 0.7.55 เมนูแบ่ง 2 งานที่ไม่ขึ้นต่อกัน: ติดตามหมาย (ทะเบียน 50/42/36/18 → หมายในมือ 14 วัน · สถิติ) และ การเงิน (ไฟล์ 25/30 → แบ่ง 60/40)
      เครื่องมือเดิมทุกหน้ายังอยู่ ย้ายไปไว้ใน "เครื่องมือเพิ่มเติม" · ไม่ลบหน้าใด */
   function navGroup(p) {
     if (['ostats','stats','workbench'].includes(p)) return 'home';
-    if (['tracking','search','calc','overview','paid','budget','delivery14','import','history','review','changes'].includes(p)) return 'overview';
+    if (['tracking','search','calc','overview','claims','paid','budget','delivery14','import','history','review','changes'].includes(p)) return 'overview';
     if (['finance','regcheck','payout','compensation','reports','claim25'].includes(p)) return 'financial';
     if (['settings','officers','users','audit'].includes(p)) return 'adminhub';
     return p;
@@ -437,8 +438,8 @@
     return [
       {id:'home',th:'สถิติภาพรวม',show:true},
       {id:'weekly',th:'นำเข้าไฟล์',show:importer()},
-      {id:'financial',th:'การเงิน 60/40',show:true},
-      {id:'overview',th:viewerOnly()?'ยอดรายผู้ส่ง':'ติดตามหมาย',show:true},
+      {id:'financial',th:'รอบเบิก',show:true},
+      {id:'overview',th:viewerOnly()?'ยอดรายผู้ส่ง':'กลุ่มเบิกจ่าย',show:true},
       {id:'adminhub',th:has('ADMIN')?'เครื่องมือ · แอดมิน':'เครื่องมือ',show:true}
     ];
   }
@@ -446,15 +447,15 @@
   function navTarget(id) {
     if (viewerOnly()) return id;
     if (id === 'financial') return 'payout';
-    if (id === 'overview') return 'delivery14';
+    if (id === 'overview') return 'claims';
     return id;
   }
   function sectionLinks(g) {
     const v = viewerOnly(), imp = importer();
     if (g === 'home') return { main: [['home','สถิติภาพรวม'],['ostats','สถิติเจ้าหน้าที่ส่งหมาย']], tools: [['stats','สถิติเดิม']].concat(v ? [] : [['workbench','ตรวจหลักฐานและส่วนต่าง']]) };
     if (g === 'overview') return v ? { main: [['calc','ยอดอ้างอิงรายผู้ส่ง']], tools: [] } :
-      { main: (imp ? [['import','นำเข้าทะเบียน 50 / 42 / 36 / 18']] : []).concat([['delivery14','หมายในมือ 14 วัน']]),
-        tools: [['overview','ทะเบียนหมาย']].concat(imp ? [['review','รายการรอตรวจ'],['changes','รายการปรับปรุง'],['history','ประวัติการนำเข้า']] : []) };
+      { main: [['claims','รายการหมาย']].concat(imp ? [['import','นำเข้าทะเบียน 50 / 42 / 36 / 18']] : []).concat([['delivery14','หมายในมือ 14 วัน']]),
+        toolsLabel: 'เมนูอื่น ๆ', tools: [['overview','ทะเบียนและการจับคู่ (หน้าเดิม)']].concat(imp ? [['review','รายการรอตรวจ'],['changes','รายการปรับปรุง'],['history','ประวัติการนำเข้า']] : []) };
     if (g === 'financial') return { main: [['payout','รอบเบิก 60/40']].concat(imp ? [['#frhist','เบิกไปแล้ว / ค้นเลขคดี']] : []).concat([['compensation','ค่าตอบแทนตามรอบ / พิมพ์']]),
       tools: (v ? [] : [['financial','ตรวจกลุ่มและเลขคดี'],['regcheck','ตรวจสอบการเบิกจ่าย']]).concat(imp ? [['claim25','แบบ 25 · ตรวจยอดตามใบเบิก (ทางเดิม)']] : []).concat([['reports','รายงานรวม']]) };
     if (g === 'adminhub') return { main: [['adminhub','เครื่องมือทั้งหมด'],['settings','ข้อมูลอ้างอิง']].concat(has('ADMIN') ? [['officers','ผู้ส่งหมายและอัตรา'],['users','ผู้ใช้และสิทธิ์'],['audit','ประวัติการใช้งาน']] : []), tools: [] };
@@ -475,7 +476,7 @@
     if (L.tools.length) {
       const on = L.tools.find(([id]) => cur(id));
       const d = document.createElement('details'); d.className = 'st-more' + (on ? ' on' : '');
-      d.innerHTML = '<summary class="btn btn-sm' + (on ? ' btn-g' : '') + '">' + (on ? 'เครื่องมือ: ' + esc(on[1]) : 'เครื่องมือเพิ่มเติม') + ' ▾</summary>';
+      d.innerHTML = '<summary class="btn btn-sm' + (on ? ' btn-g' : '') + '">' + (on ? (L.toolsLabel || 'เครื่องมือ') + ': ' + esc(on[1]) : (L.toolsLabel || 'เครื่องมือเพิ่มเติม')) + ' ▾</summary>';
       const menu = document.createElement('div'); menu.className = 'st-menu clay';
       L.tools.forEach(([id,label]) => menu.appendChild(mk(id, label, 'st-item')));
       d.appendChild(menu); el.appendChild(d);
@@ -2103,7 +2104,7 @@
           outsideDatesHtml(d.outside, d.can_cancel) + '</div></div></div>' +
       '<details class="clay panel p-est"><summary class="row" style="justify-content:space-between;align-items:baseline;cursor:pointer"><h3 style="margin:0">ประมาณการจากทะเบียน <span class="small muted">(ไม่ใช่ยอดเบิก)</span></h3>' +
       '<span class="small muted">ส่งแล้วตามทะเบียน ยังไม่เข้ารอบใด · ประมาณ <b>' + baht2(T.p + T.b) + ' ฿</b> · กดเพื่อดู</span></summary>' +
-      '<p class="tiny muted" style="margin:6px 2px 0">คิดจากทะเบียน 50/42/18 ที่นำเข้า ใช้ติดตามงานเท่านั้น — ยอดเบิกจริงของรอบ 60/40 ใช้ไฟล์แบบ 25/30 ในปุ่ม "แบ่ง 60/40 จากไฟล์"' + (d.can_detail ? ' <button type="button" class="btn btn-sm" id="pBl">ดูรายเรื่อง</button>' : '') + '</p>' +
+      '<p class="tiny muted" style="margin:6px 2px 0">คิดจากทะเบียน 50/42/18 ที่นำเข้า หักหมายที่อยู่ในรอบแล้ว (รวมรอบที่ตัดจากไฟล์) ใช้ติดตามงานเท่านั้น — ยอดเบิกจริงของรอบ 60/40 ใช้ไฟล์แบบ 25/30 ในปุ่ม "แบ่ง 60/40 จากไฟล์"' + (d.can_detail ? ' <button type="button" class="btn btn-sm" id="pBl">ดูรายเรื่อง</button>' : '') + '</p>' +
       '<div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th class="onm">ผู้ส่งหมาย</th><th class="n">หมายเงิน (เรื่อง)</th><th class="n">บาท</th><th class="n">หมายฟรี (เรื่อง)</th><th class="n">บาท</th><th class="n">เคยเลื่อน</th><th class="n">ค้างนานสุด</th></tr></thead><tbody>' +
       (bl.length ? bl.map((b) => '<tr><td class="onm">' + oDot(names, b.officer_id) + esc(oName(names, b.officer_id)) + '</td><td class="n">' + num(b.paid_n) + '</td><td class="n">' + baht2(b.paid) +
         '</td><td class="n">' + num(b.budget_n) + '</td><td class="n">' + baht2(b.budget) + '</td><td class="n">' + (b.held_n ? '<span class="pchip ph">' + num(b.held_n) + '</span>' : '—') + '</td><td class="n">' + num(b.oldest_days) + ' วัน</td></tr>').join('')
@@ -3132,7 +3133,7 @@
   function registerDetailHtml(detail){const r=detail.notice;return '<h3>'+esc(r.case_no)+' · '+esc(r.officer)+'</h3><p>'+registerBadge(r.payment_state,registerPaymentLabels,'PAID')+' '+registerBadge(r.match_state,registerMatchLabels,'MATCHED')+'</p><p class="small">จ่ายหมาย '+esc(thDate(r.issued_date)||'ไม่ระบุ')+' · ส่งจริง '+esc(thDate(r.delivered_date)||'ยังไม่มีผลส่ง')+'</p>'+(detail.groups.length?detail.groups.map(g=>'<section class="reg-group"><h4>'+esc(g.kind==='RECEIPT'?'ใบเสร็จ '+g.source:g.kind==='ROUND'?'รายการในรอบ '+g.source:'กลุ่มหมายฟรี '+g.source)+'</h4><p>ยอด'+(g.kind==='RECEIPT'?'ใบเสร็จตามบัญชีที่มี':'กลุ่ม')+' <b>'+baht2(g.amount)+' บาท</b> · แสดงครั้งเดียว ไม่บวกซ้ำตามจำนวนหมาย</p><p class="small">'+(g.complete?'สมาชิกที่เชื่อมได้ตามหลักฐานในระบบ':'รายละเอียดบางส่วนยังไม่ครบหรืออยู่นอกขอบเขตสิทธิ์')+(g.kind==='RECEIPT'?' · จับคู่บัญชี '+num(g.matched_count)+'/'+num(g.record_count)+' รายการ · ไม่ถือว่ามีข้อมูลครบทุกเขตนอกระบบ':'')+'</p><div class="tbl-wrap"><table><thead><tr><th>เลขคดี</th><th>ผู้ส่ง / พื้นที่</th><th>สถานะเงิน</th></tr></thead><tbody>'+g.members.map(n=>'<tr><td>'+esc(n.case_no)+'</td><td>'+esc(n.officer)+' · ต.'+esc(n.tambon||'—')+' · อ.'+esc(n.amphoe||'—')+(n.moo?' · ม.'+esc(n.moo):'')+'</td><td>'+registerBadge(n.payment_state,registerPaymentLabels,'PAID')+'</td></tr>').join('')+'</tbody></table></div></section>').join(''):'<p class="note">ยังไม่พบหลักฐานเชื่อมกลุ่มหรือใบเสร็จ ไม่จับคู่จากเลขคดีหรือวันส่งที่คล้ายกันเอง</p>')+'<h4>หลักฐานรอบเบิก</h4>'+((r.history||[]).length?r.history.map(h=>'<p class="small">'+'วันรอบ '+esc(thDate(h.pay_date)||'ไม่ระบุวันรอบ')+' · '+esc(h.round_id)+' · '+baht2(h.amount)+' บาท (ยอดรายการร่วม ไม่ใช่ยอดรายฉบับ) · '+esc(h.payment_status==='PAID'?'จ่ายแล้ว '+(thDate(h.payment_date)||'ไม่ระบุวัน'):'ยืนยันรอบแล้ว ยังไม่บันทึกจ่าย')+'</p>').join(''):'<p class="small">'+esc(r.status==='PAID'?'พบสถานะจ่ายผ่านกลุ่มเดิม · '+(thDate(r.payment_date)||'ไม่ระบุวัน'): 'ยังไม่พบประวัติรายการรอบโดยตรง')+'</p>')+'<p class="tiny muted">การจับคู่กับการจ่ายเงินเป็นคนละสถานะ · รายการแหล่งเดียวกันที่แสดงในหลายหลักฐานไม่ให้นำมาบวกกัน</p>';}
   RENDER.register=async(m,opt)=>{
     opt=opt||{};const jump=S.regJump||null;S.regJump=null;const preset=opt.pay_type||(jump&&jump.pay_type)||'';let page=1,seq=0,seeded=false;
-    m.innerHTML=top('รายการหมาย')+'<section class="clay panel reg-panel"><p>ทะเบียนหมายที่นำเข้า แสดงการส่ง การเงิน และการจับคู่แยกกัน ไม่เพิ่มหรือเปลี่ยนยอดเงิน</p><div class="reg-chips" role="group" aria-label="กรองเร็ว"><button type="button" class="btn btn-sm" data-reg-chip="ALL">ทั้งหมด</button><button type="button" class="btn btn-sm" data-reg-chip="BUDGET">หมายฟรี</button><button type="button" class="btn btn-sm" data-reg-chip="PAID">หมายมีเงิน</button><button type="button" class="btn btn-sm" data-reg-chip="UNPAID">ยังไม่เบิกจ่าย</button></div><details class="reg-more"><summary>ตัวกรองเพิ่มเติม</summary><form id="registerForm" class="reg-filters"><label>เลขคดี / ใบเสร็จ / รหัสกลุ่ม<input id="regQ" class="inp" placeholder="ค้นหาหมายหรือหลักฐาน"></label><label>ประเภทหมาย<select id="regType" class="sel"><option value="">ทั้งสองประเภท</option><option value="BUDGET">หมายฟรี</option><option value="PAID">หมายมีเงิน</option></select></label><label>ปีงบประมาณ<input id="regFy" class="inp" placeholder="ทั้งหมด" inputmode="numeric"></label><label>ผู้ส่งหมาย<select id="regOfficer" class="sel"><option value="">ทุกคนในสิทธิ์ของฉัน</option></select></label><label>พื้นที่<select id="regArea" class="sel"><option value="">ทุกพื้นที่</option></select></label><label>เบิกจ่าย<select id="regPayment" class="sel"><option value="">ทั้งหมด</option><option value="PAID">เบิกจ่ายแล้ว</option><option value="UNPAID">ยังไม่จ่าย / ยังไม่พบหลักฐานจ่าย</option><option value="PARTIAL">จ่ายแล้วบางส่วน</option></select></label><label>การจับคู่<select id="regMatch" class="sel"><option value="">ทั้งหมด</option>'+Object.entries(registerMatchLabels).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><button class="btn btn-g">ค้นหา</button><button type="button" class="btn" id="regUnpaid">เฉพาะยังไม่เบิกจ่าย</button></form></details><p class="tiny muted">ส่งแล้วไม่ได้แปลว่าจ่ายแล้ว · ยังจับคู่ไม่ได้ไม่ได้แปลว่ายังไม่จ่าย · สีเขียว = มีหลักฐาน · สีแดง = ยังไม่จ่ายหรือยังไม่พบหลักฐาน · สีเหลือง = บางส่วน/รอตรวจ</p><details class="reg-tools"><summary>เครื่องมือเพิ่มเติม</summary><div class="row"><button type="button" class="btn btn-sm" id="regLegacy">ยอดอ้างอิง / เครื่องมือเดิม</button><button type="button" class="btn btn-sm" id="regCalc">ยอดอ้างอิงรายผู้ส่ง</button></div></details></section><section id="registerResult" class="clay panel"></section><section id="registerDetail" class="clay panel hidden" aria-live="polite"></section>';
+    m.innerHTML=top('รายการหมาย')+'<section class="clay panel reg-panel"><p class="note">หน้านี้ยังไม่นับรอบที่ตัดจากไฟล์ศาล ให้ตรวจว่าเบิกแล้วหรือยังที่ <button type="button" class="btn btn-xs" id="regToClaims">รายการหมาย</button></p><p>ทะเบียนหมายที่นำเข้า แสดงการส่ง การเงิน และการจับคู่แยกกัน ไม่เพิ่มหรือเปลี่ยนยอดเงิน</p><div class="reg-chips" role="group" aria-label="กรองเร็ว"><button type="button" class="btn btn-sm" data-reg-chip="ALL">ทั้งหมด</button><button type="button" class="btn btn-sm" data-reg-chip="BUDGET">หมายฟรี</button><button type="button" class="btn btn-sm" data-reg-chip="PAID">หมายมีเงิน</button><button type="button" class="btn btn-sm" data-reg-chip="UNPAID">ยังไม่เบิกจ่าย</button></div><details class="reg-more"><summary>ตัวกรองเพิ่มเติม</summary><form id="registerForm" class="reg-filters"><label>เลขคดี / ใบเสร็จ / รหัสกลุ่ม<input id="regQ" class="inp" placeholder="ค้นหาหมายหรือหลักฐาน"></label><label>ประเภทหมาย<select id="regType" class="sel"><option value="">ทั้งสองประเภท</option><option value="BUDGET">หมายฟรี</option><option value="PAID">หมายมีเงิน</option></select></label><label>ปีงบประมาณ<input id="regFy" class="inp" placeholder="ทั้งหมด" inputmode="numeric"></label><label>ผู้ส่งหมาย<select id="regOfficer" class="sel"><option value="">ทุกคนในสิทธิ์ของฉัน</option></select></label><label>พื้นที่<select id="regArea" class="sel"><option value="">ทุกพื้นที่</option></select></label><label>เบิกจ่าย<select id="regPayment" class="sel"><option value="">ทั้งหมด</option><option value="PAID">เบิกจ่ายแล้ว</option><option value="UNPAID">ยังไม่จ่าย / ยังไม่พบหลักฐานจ่าย</option><option value="PARTIAL">จ่ายแล้วบางส่วน</option></select></label><label>การจับคู่<select id="regMatch" class="sel"><option value="">ทั้งหมด</option>'+Object.entries(registerMatchLabels).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><button class="btn btn-g">ค้นหา</button><button type="button" class="btn" id="regUnpaid">เฉพาะยังไม่เบิกจ่าย</button></form></details><p class="tiny muted">ส่งแล้วไม่ได้แปลว่าจ่ายแล้ว · ยังจับคู่ไม่ได้ไม่ได้แปลว่ายังไม่จ่าย · สีเขียว = มีหลักฐาน · สีแดง = ยังไม่จ่ายหรือยังไม่พบหลักฐาน · สีเหลือง = บางส่วน/รอตรวจ</p><details class="reg-tools"><summary>เครื่องมือเพิ่มเติม</summary><div class="row"><button type="button" class="btn btn-sm" id="regLegacy">ยอดอ้างอิง / เครื่องมือเดิม</button><button type="button" class="btn btn-sm" id="regCalc">ยอดอ้างอิงรายผู้ส่ง</button></div></details></section><section id="registerResult" class="clay panel"></section><section id="registerDetail" class="clay panel hidden" aria-live="polite"></section>';
     const q=s=>m.querySelector(s);q('#regType').value=preset;if(jump){if(jump.fy)q('#regFy').value=jump.fy;if(jump.match_state)q('#regMatch').value=jump.match_state;if(jump.payment_state)q('#regPayment').value=jump.payment_state;if(jump.match_state||jump.payment_state)q('.reg-more').open=true;}
     const chipState=()=>{const t=q('#regType').value,pay=q('#regPayment').value;m.querySelectorAll('[data-reg-chip]').forEach(b=>{const on=b.dataset.regChip==='UNPAID'?pay==='UNPAID':b.dataset.regChip==='ALL'?!t&&pay!=='UNPAID':t===b.dataset.regChip;b.classList.toggle('btn-g',on);b.setAttribute('aria-pressed',on?'true':'false');});};
     const params=()=>({register_view:true,page,q:q('#regQ').value,pay_type:q('#regType').value,fy:q('#regFy').value,officer_id:q('#regOfficer').value,area_id:q('#regArea').value,payment_state:q('#regPayment').value,match_state:q('#regMatch').value});
@@ -3143,7 +3144,7 @@
     }catch(e){if(ticket===seq)box.textContent=e.message;}};
     q('#regLegacy').onclick=async()=>{const preset=q('#regType').value;await RENDER.tracking(m,{pay_type:preset,title:'รายละเอียดทะเบียนและยอดอ้างอิงเดิม'});if(preset==='BUDGET'){const free=document.createElement('div');m.querySelector('.page-description').after(free);loadFreeClaim(free,S.fy);}const back=document.createElement('button');back.type='button';back.className='btn btn-sm';back.textContent='กลับทะเบียนและการจับคู่';back.onclick=()=>RENDER.register(m,opt);m.prepend(back);};
     q('#registerForm').onsubmit=e=>{e.preventDefault();page=1;run();};q('#regUnpaid').onclick=()=>{q('#regPayment').value='UNPAID';page=1;run();};
-    q('#regCalc').onclick=()=>go('calc');
+    q('#regCalc').onclick=()=>go('calc');q('#regToClaims').onclick=()=>go('claims');
     m.querySelectorAll('[data-reg-chip]').forEach(b=>b.onclick=()=>{const c=b.dataset.regChip;if(c==='UNPAID'){q('#regPayment').value=q('#regPayment').value==='UNPAID'?'':'UNPAID';}else{q('#regType').value=c==='ALL'?'':c;if(c==='ALL')q('#regPayment').value='';}page=1;run();});
     await run();
   };
@@ -3213,6 +3214,11 @@
   RENDER.paid=m=>RENDER.register(m,{pay_type:'PAID'});
   RENDER.budget=m=>RENDER.register(m,{pay_type:'BUDGET'});
   RENDER.overview=m=>viewerOnly()?RENDER.calc(m):RENDER.register(m);
+  RENDER.claims=m=>{
+    if(viewerOnly())return RENDER.calc(m);
+    if(!window.NoticeClaims)throw Error('โหลดหน้ารายการหมายไม่ครบ กรุณาโหลดหน้าใหม่');
+    return NoticeClaims.mount(Object.assign(financeOptions(m),{user:S.user.code||S.user.name,toast:toast}));
+  };
   RENDER.search = RENDER.tracking;
   // Read-only presentation helpers: never create financial or import records.
   function importOutcomeHtml(kind, result) {
@@ -3502,8 +3508,8 @@
   RENDER.adminhub=async m=>{
     const imp=importer(),v=viewerOnly(),A=has('ADMIN');
     const groups=[
-      ['ติดตามหมาย (ทะเบียน)','ไม่กระทบยอดแบ่ง 60/40',(imp?[['import','นำเข้าทะเบียนและบัญชีจ่าย','แบบ 50 / 42 / 36 / 18 / 30 · ขั้นตอนนำเข้าเดิม']]:[]).concat(v?[]:[['overview','ทะเบียนหมาย','ค้นและตรวจหมายรายเรื่องในทะเบียน']]).concat(imp?[['review','รายการนำเข้าที่ต้องตรวจ','ตรวจสาเหตุและแก้เฉพาะรายการ'],['changes','รายการปรับปรุง','ตรวจการเปลี่ยนข้อมูลที่ล็อกแล้ว'],['history','ประวัติการนำเข้า','ตรวจไฟล์และผลการนำเข้าแต่ละครั้ง']]:[])],
-      ['การเงิน · ตรวจเพิ่มเติม','งานหลักอยู่ที่เมนู "การเงิน 60/40"',(v?[]:[['financial','ตรวจกลุ่มและเลขคดี','จับกลุ่มหมายฟรี/หมายเงินจากทะเบียน'],['regcheck','ตรวจสอบการเบิกจ่าย','คิวกระทบยอดทะเบียนกับบัญชีจ่าย'],['workbench','ตรวจหลักฐานและส่วนต่าง','หลักฐานรายรอบและส่วนต่าง']]).concat(imp?[['claim25','ตรวจแบบ 25 (ทางเดิม)','ตรวจยอดและจับคู่ตามใบเบิก']]:[]).concat([['reports','รายงานรวม','รายงานสรุปการเงิน'],['stats','สถิติเดิม','หน้าสถิติรุ่นก่อน']])],
+      ['กลุ่มเบิกจ่าย (ทะเบียนหมาย)','ไม่กระทบยอดแบ่ง 60/40',(imp?[['import','นำเข้าทะเบียนและบัญชีจ่าย','แบบ 50 / 42 / 36 / 18 / 30 · ขั้นตอนนำเข้าเดิม']]:[]).concat(v?[]:[['claims','รายการหมาย','ตรวจว่าหมายใดรอเบิก อยู่ในรอบ หรือจ่ายแล้ว'],['overview','ทะเบียนและการจับคู่ (หน้าเดิม)','ค้นและตรวจหมายรายเรื่องในทะเบียน']]).concat(imp?[['review','รายการนำเข้าที่ต้องตรวจ','ตรวจสาเหตุและแก้เฉพาะรายการ'],['changes','รายการปรับปรุง','ตรวจการเปลี่ยนข้อมูลที่ล็อกแล้ว'],['history','ประวัติการนำเข้า','ตรวจไฟล์และผลการนำเข้าแต่ละครั้ง']]:[])],
+      ['การเงิน · ตรวจเพิ่มเติม','งานหลักอยู่ที่เมนู "รอบเบิก"',(v?[]:[['financial','ตรวจกลุ่มและเลขคดี','จับกลุ่มหมายฟรี/หมายเงินจากทะเบียน'],['regcheck','ตรวจสอบการเบิกจ่าย','คิวกระทบยอดทะเบียนกับบัญชีจ่าย'],['workbench','ตรวจหลักฐานและส่วนต่าง','หลักฐานรายรอบและส่วนต่าง']]).concat(imp?[['claim25','ตรวจแบบ 25 (ทางเดิม)','ตรวจยอดและจับคู่ตามใบเบิก']]:[]).concat([['reports','รายงานรวม','รายงานสรุปการเงิน'],['stats','สถิติเดิม','หน้าสถิติรุ่นก่อน']])],
       ['ตั้งค่าและสิทธิ์','',[['settings','ตั้งค่าและข้อมูลอ้างอิง','ปีงบประมาณ อัตรา และข้อมูลระบบ']].concat(A?[['officers','ผู้ส่งหมายและอัตรา','ข้อมูลเจ้าพนักงานและพื้นที่ (ผู้ดูแลระบบ)'],['users','ผู้ใช้และสิทธิ์','จัดการผู้ใช้ (ผู้ดูแลระบบ)'],['audit','ประวัติการใช้งาน','ตรวจการทำรายการในระบบ (ผู้ดูแลระบบ)']]:[])]
     ].filter(g=>g[2].length);
     m.innerHTML=top(A?'เครื่องมือ · แอดมิน':'เครื่องมือ')+'<p class="note g">'+esc(PRIVACY_TH)+'</p>'+groups.map(([h,sub,L])=>'<section class="clay panel hub-g"><h3>'+esc(h)+(sub?' <span class="tiny muted">· '+esc(sub)+'</span>':'')+'</h3><div class="hub-list">'+
@@ -3536,11 +3542,11 @@
       const R = WK.rows.filter((x) => x.reg), F = WK.rows.filter((x) => x.fin), bad = WK.rows.filter((x) => !x.kind);
       $('#wkList', m).innerHTML = WK.rows.length ? '<div class="tbl-wrap"><table class="wk-tbl"><thead><tr><th>ไฟล์</th><th>ชนิด</th><th>ส่งไปที่</th></tr></thead><tbody>' + WK.rows.map((x) =>
         '<tr><td class="wk-f">' + esc(x.name) + '</td><td>' + (x.kind ? esc(WK_TH[x.kind]) : '<span class="flag-r">' + esc(x.err || 'ไม่รู้จักชนิดไฟล์') + '</span>') + '</td><td>' +
-        (x.reg ? '<span class="pill g">ติดตามหมาย</span> ' : '') + (x.fin ? '<span class="pill">การเงิน 60/40</span>' : '') + (!x.kind ? '—' : '') + '</td></tr>').join('') + '</tbody></table></div>' +
+        (x.reg ? '<span class="pill g">กลุ่มเบิกจ่าย</span> ' : '') + (x.fin ? '<span class="pill">รอบเบิก 60/40</span>' : '') + (!x.kind ? '—' : '') + '</td></tr>').join('') + '</tbody></table></div>' +
         (bad.length ? '<p class="note r">มี ' + num(bad.length) + ' ไฟล์ที่ไม่รู้จัก — ตรวจว่าเป็นไฟล์จากระบบงานหมายตามแบบที่รองรับ</p>' : '') +
         '<div class="row" style="margin-top:8px"><button type="button" class="btn btn-sm" id="wkClear">ล้างรายการ</button></div>' : '';
       $('#wkLanes', m).innerHTML = WK.rows.length ? '<div class="fv-two wk-lanes">' +
-        '<section class="clay panel wk-lane' + (WK.sentR ? ' done' : '') + '"><h3>① ติดตามหมาย · ทะเบียน</h3><p class="small">' + (R.length ? num(R.length) + ' ไฟล์ · ' + esc(R.map((x) => WK_TH[x.kind].split(' · ')[0]).join(', ')) : 'ไม่มีไฟล์ทะเบียน') + '</p>' +
+        '<section class="clay panel wk-lane' + (WK.sentR ? ' done' : '') + '"><h3>① กลุ่มเบิกจ่าย · ทะเบียน</h3><p class="small">' + (R.length ? num(R.length) + ' ไฟล์ · ' + esc(R.map((x) => WK_TH[x.kind].split(' · ')[0]).join(', ')) : 'ไม่มีไฟล์ทะเบียน') + '</p>' +
           '<p class="tiny muted">ใช้กับหมายในมือ 14 วัน และสถิติ · ไม่กระทบยอดแบ่ง 60/40</p>' + (R.length ? '<button type="button" class="btn btn-g" id="wkReg">' + (WK.sentR ? 'เปิดอีกครั้ง' : 'นำเข้าทะเบียน ' + num(R.length) + ' ไฟล์') + ' →</button>' : '') + (WK.sentR ? '<p class="tiny g">ส่งไปหน้านำเข้าแล้ว</p>' : '') + '</section>' +
         '<section class="clay panel wk-lane' + (WK.sentF ? ' done' : '') + '"><h3>② การเงิน · แบ่ง 60/40</h3><p class="small">' + (F.length ? num(F.length) + ' ไฟล์ · ' + esc(F.map((x) => WK_TH[x.kind].split(' · ')[0]).join(', ')) : 'ไม่มีแบบ 25 / แบบ 30') + '</p>' +
           '<p class="tiny muted">แบบ 30 = หมายเงิน · แบบ 25 = หมายฟรี (ใบเสร็จจ่ายออก) · ตรวจรายเลขคดีก่อนบันทึกรอบ</p>' + (F.length ? '<button type="button" class="btn btn-g" id="wkFin">' + (WK.sentF ? 'เปิดอีกครั้ง' : 'ตรวจแบ่ง 60/40') + ' →</button>' : '') + (WK.sentF ? '<p class="tiny g">ส่งไปหน้ารอบเบิก 60/40 แล้ว</p>' : '') + '</section></div>' +
