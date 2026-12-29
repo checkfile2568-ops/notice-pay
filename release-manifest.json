@@ -1,30 +1,31 @@
 {
-  "version": "0.7.53",
-  "release_state": "DEPLOYED_VERIFIED_READONLY_SMOKE",
-  "source_basis": "Deployed 0.7.52 source (feat/finance-overview-0752); schema 0.7.45 unchanged",
-  "backend_changed": "New FileRound module (file_round_preview read-only, file_round_confirm journaled write) records rounds from court Form 30 (PAID by pay date) and Form 25 (FREE: non-budget receipt within entry-date range) into existing PAYOUT_ROUNDS/PAYOUT_ITEMS using unchanged payoutSplit_/carryFor_; original 18 modules unchanged except API version and exact route/write-flag adapters",
+  "version": "0.7.61",
+  "release_state": "CANDIDATE_NOT_DEPLOYED",
+  "source_basis": "Deployed web/API 0.7.60; schema 0.7.45 unchanged",
+  "backend_changed": "No functional change. Source Config.js differs from deployed 0.7.60 only in API_VERSION; live Apps Script stays at 0.7.60 unless Config.gs is redeployed",
   "web": {
     "court-seal.webp": "59d21721f76a54602935f30a56e7dcaca367e3e4ab39e8c6c6160a9bc2e58857",
     "workbench-ui.js": "dcc69ed2198dd543dac67ba6293e96ca86d66a1b29dbda1b0bf8e4f7ed74f787",
-    "app.js": "6a98e817a4cf18edbfb21184c0dc2a7a09c24f7d11f0c154951c83ba1c88c4e2",
+    "app.js": "b37f3f4229a7653607d0d5e0e240ead1f25fb079eeca2c3b84f64cd056dfd6c3",
     "apple-touch-icon.png": "818d23c0d470f3dbe9b541da7c945698d84aa02190ef28fa6a1e74390d405648",
-    "workbench.css": "d02aca4934ab4d0c482429493ba266d595054a299869b51cb796c9c4c4674cd8",
+    "workbench.css": "57ec7b98a0d2d2998795ee1a7ad3e7230795a1f42aa9d9d6b7c36dc032787926",
     "import-formats.js": "edc2fa8ec26b6b713bf654b513b2594cebed944d530133bc83bcb286259e87d1",
     "report-export.js": "61b2798aecfaa4ca79e35e0b26534b3d06b2a85316237770052463b302165c25",
-    "app.css": "1fae2d4925b2111d49b1d93ee9395f3ad2060960ae9f6ac8956f1649a830cda2",
-    "index.html": "d8931e839f2c410f214a8f8c011203e5273aedc47884f8a7b355dbc2f6e23960",
+    "app.css": "6f9f1089696e1b0390e2175689f21125d8c52bfc957a07255caa950bb2697bfd",
+    "index.html": "f60f7c92b04e290afd01ce7be121578bc60bac176e7968f2740183623301b3c4",
     "finance.css": "0a4bc4b3f49f050a0a74d9412ac7ef47a283c3daeae0fa852fd384fdc87f2dc6",
-    "sw.js": "723fa5666cc7d458fdd226fc33e6da0e536a5993595ab3261d50c27c77585395",
-    "config.js": "19538424555f971389cd8882fa73514db5ab30013440c86b71cfec4c88708846",
-    "finance-ui.js": "f10b785d867307d14a261c8b4e0ae3e911003a464921cee9934e8239c1f1720b",
+    "sw.js": "ab0b8323d94d4260fd6c3da67892ff05fa814d70a6bc82ebccaf0bbc67b049ee",
+    "config.js": "0f0654bc6708a315f8018403b627ce2a596d894adaa99ef85d0b55136f2a5dd2",
+    "finance-ui.js": "6bbbfaa6441d9be4a079a244ee06212f1ab67543634685b0cb48f33dbdaf6dac",
     "tools/party-cleaner/README.md": "7e095df60c0913400afae470b11338aa1f37323ad80c6d31ea516b8ca003e2b8",
     "tools/party-cleaner/notice-pay-party-cleaner-offline.html": "b54e4f3cf2328be63bc812acfe1b847254177c5e3dcc25c2227ffbb695987954",
-    "fileround-ui.js": "076ba6fc2e6454dc75a901b3d64b6bb92aeba902b2184f49e880b64b35523945",
-    "fileround.css": "a1a9868a333280b9362258394a69815f9a274f24e08f2eb1b692fc7654e4e523"
+    "fileround-ui.js": "da89f3e4bdbcbe2c2dcba9b3b5c4944dd4bb7a2f8b1c10fb01858e2ddd867193",
+    "fileround.css": "b2b6b95604642741048d0aa0ee2095c7c8845348475c1137e984679ef741364b",
+    "claims-ui.js": "3c9cce32175098997f2a8e7d013c8f82263d561acdef249a717ba2f027470300"
   },
   "backend": {
     "Payout.js": "e10ba001cd7dbfa037590cb58409d6180d8976a42013c465a29b647470e65391",
-    "Config.js": "5c753412ec50257f25d83b1b434ce553f6a877304ee7444c8c87b1c53c02e344",
+    "Config.js": "b607ed1e1db269b995e085960f05cf387abc51f8e6819022081a2bb208575654",
     "Db.js": "92764c3b5d35bb54ed60640c4654ef8c74732cc746b4994e250059a84172ed9e",
     "Dashboard.js": "a0765ad3a95fe4dec50128cd613b357d8a5731bf87b2722f0db79ac0d46bbd21",
     "Ledger.js": "afd77b16f466b8ace91e314a98d0478d066246ba01eaf2768a58ddddff75c0bf",
@@ -36,60 +37,31 @@
     "FreeTextMigration.js": "1a3c2f690f9368dd335ca3a6a485fa0b383c531190af7b8980b0358f442b01dc",
     "Core.js": "5dfdf2303676b5a15bbb54ebad14641357de4653b9db489a67d3f31c3bca443a",
     "ImportFormats.js": "edc2fa8ec26b6b713bf654b513b2594cebed944d530133bc83bcb286259e87d1",
-    "Code.js": "541a789490378850f07f2b1cd5a65582ec925991ce5bd54c38090b4c5696e84c",
+    "Code.js": "1607630fc370201c41c9c31f2ee1c7ba17a70f5711864f0f9042d3be23b70541",
     "PrivacyMigration.js": "339163f0f7fae664760e8eebbf5c8eb993e25ff918ccb11f461dad7e08b018a1",
     "Operations.js": "e48d2c31411903179c3fd26ba52324af225eb22fd1e11371a61bbb59cd80b742",
     "Users.js": "1c5a944ffc80aca043570d9e70f3098ecde84e888c76663174b089b8c8adae73",
     "Import.js": "f8c7153693a4b15786d950f75c2e353668794a6689d0e45d316ca2dc11ef07cc",
-    "Workbench.js": "96fa97c1f572c3fd714bb1d20b8d41f6e513215211044becbde11dec5cfab792",
-    "FileRound.js": "1b51c06e72481fb58507a401548ee0b8ac35e2ad864c4803e7544f9b90cee9d8"
+    "Workbench.js": "cf22983892dcb2fcfd984e6aa0492ce088cf4f64f0eabc43b1f07c36b9d57110",
+    "FileRound.js": "12c4941434e220f86d1027bb37d56c91951954b4a87b6aa39235ff1eb2447673"
   },
   "privacy": "No court records, database IDs, credentials or live results included",
   "cleaner_build": "20261203-1",
-  "source_commit": "6a32ba65fd5bef6f6779df19394a12c059ae428b",
-  "synthetic_ci_run": 48740935041,
-  "synthetic_suites": "63/63",
-  "original_backend_version": 51,
+  "source_commit": "687ad7c56b8f4a29e9bd29cdc14877b985a384ed",
   "api_url_sha256": "14b57b6b6f68e5b4a87e0f347671335a654e17d5616a400d73ebc71066f69b47",
-  "apps_script_deployment": 52,
-  "pages_run": 48757863202,
-  "public_release_commit": "3dc5ce179202823ad4275f5e45d6be256585f3dd",
-  "source_backup_verified": true,
-  "database_backup_verified_22_sheets": true,
-  "post_release_database_verified": true,
-  "served_assets_verified": 17,
-  "production_post_pin_e2e": false,
   "deployment": {
-    "backend_version": 52,
-    "api": "0.7.53",
-    "ui": "0.7.53",
+    "api": "0.7.60",
+    "ui": "0.7.60",
     "schema": "0.7.45"
   },
+  "manifest_note": "Manifest was not updated for 0.7.54-0.7.60 and was stale at 0.7.53; this entry records the 0.7.61 candidate. The release guard is unchanged.",
   "verification": {
-    "ci_run": 48740935041,
-    "regression_suites": "63/63",
-    "dependency_audit": "0 vulnerabilities",
-    "staging": "Read-only isolated in-memory Sheets harness populated from 8 verified copied tables; no cloud staging execution claimed",
-    "production": "API/UI0.7.53; 17 served assets exact; authorized login and file-round screen verified; both synthetic Form25/Form30 read by live browser with correct 60/40 carry-chain preview; no financial confirmation or payment performed",
-    "post_release_database": "22/22 sheets values/formulas unchanged across 108 bounded ranges",
+    "node_suites": "81/81 test files (synthetic data, local run)",
+    "browser_suites": "9/9 required (synthetic data, local run)",
+    "production": "Not performed",
     "rollback": {
-      "backend_version": 51,
-      "public_commit": "af14000cb7b21d184a68d7fcfdd13b018fec4df3"
+      "public_commit": "70e15e6f75a29b47221771a4b369511dc33a0de9"
     },
-    "live_preview": {
-      "inputs": "Synthetic Form25 300 THB and Form30 900 THB; N48; opening carry0",
-      "FREE": {
-        "per_seat": 2,
-        "carry_out": 24
-      },
-      "PAID": {
-        "carry_in": 24,
-        "per_seat": 8,
-        "carry_out": 0
-      },
-      "rounds_unchanged": true
-    }
-  },
-  "production_login_verified": true,
-  "production_post_pin_preview": true
+    "ci_run": 52478349574
+  }
 }
