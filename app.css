@@ -788,3 +788,25 @@ th.onm,td.onm{white-space:nowrap;word-break:normal;overflow-wrap:normal}
 .hub-item b{font-size:16px}.hub-item span{font-size:13.5px;color:var(--muted)}.hub-item:hover{transform:translateY(-1px)}
 .wk-tbl .wk-f{overflow-wrap:anywhere;max-width:360px}.wk-lane.done{opacity:.85}.wk-lane h3{margin-bottom:4px}.wk-lane .btn{margin-top:6px}
 @media(max-width:640px){.section-tabs>.btn{flex:1 1 140px;min-width:0}.section-tabs .st-more{flex:1 1 100%}.section-tabs .st-more>summary{width:100%}.st-menu{left:0;right:0;max-width:none}.hub-list{grid-template-columns:1fr}}
+
+/* ---------- 0.7.61 ใบแบ่งยอด 60:40 พอดี A4 หนึ่งหน้า ----------
+   ขอบกระดาษอยู่ในตัวเอกสาร (page margin 0) ตารางจึงไม่ชิดขอบ ไม่ว่าเครื่องพิมพ์ตั้งระยะขอบแบบใด */
+@page sheet{size:A4 portrait;margin:0}
+@media print{
+  #printArea:has(.sp-sheet){page:sheet}
+  .sp-sheet{box-sizing:border-box;min-height:283mm;padding:12mm 14mm 0;display:flex;flex-direction:column;font-family:Sarabun,'TH Sarabun New','TH SarabunPSK',sans-serif;font-size:12pt;line-height:1.3;color:#1D3A2C;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .sp-head{display:flex;align-items:center;gap:5mm;box-sizing:border-box;height:32mm;padding:0 5mm;border:.3mm solid #C9E0D0;border-radius:4mm;background:linear-gradient(110deg,#E3F2E7,#F6FBF4);margin-bottom:5mm}
+  .sp-head img{width:24mm;height:26mm;object-fit:contain;flex:none}.sp-head>div{flex:1;min-width:0}
+  .sp-court{font-size:12pt;font-weight:700;color:#2E6B4F}.sp-x{float:right;font-size:14pt;color:#B4232A}
+  .sp-title{font-size:18pt;font-weight:700;color:#21503A;line-height:1.25}.sp-date{font-size:13pt;font-weight:700}.sp-sub{font-size:9.5pt;color:#4B6657}
+  .sp-sheet .pr-tbl{border-collapse:separate;border-spacing:0;border:.3mm solid #8FB09D;border-radius:2.5mm;overflow:hidden;font-size:var(--fs);table-layout:fixed}
+  .sp-sheet .pr-tbl th,.sp-sheet .pr-tbl td{border:0;border-right:.25mm solid #8FB09D;border-bottom:.25mm solid #8FB09D;background-clip:padding-box!important;padding:0 2.5mm;vertical-align:middle;line-height:1.2;color:#1D3A2C}
+  .sp-sheet .pr-tbl tr>*:last-child{border-right:0}.sp-sheet .pr-tbl tbody tr:last-child td{border-bottom:0}
+  .sp-main tr{height:var(--rh);page-break-inside:avoid}.sp-main thead tr{height:11mm}.sp-nm{white-space:nowrap}.sp-main tbody tr:nth-child(even):not(.pr-sum) td{background:#F5FAF6}
+  .sp-sheet .pr-tbl th{background:#DDF0E2!important;color:#21503A!important;font-size:10.5pt;padding:0 1mm}
+  .sp-low{display:flex;gap:6mm;margin-top:6mm;page-break-inside:avoid}.sp-sheet .sp-pool{width:112mm;font-size:12pt}.sp-pool tr{height:8.4mm}.sp-pool td:first-child{width:68%}.sp-sheet .sp-pool .pr-total td{font-size:13pt;border-top:0}
+  .sp-seat{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:.3mm solid #B9D8C4;border-radius:4mm;background:#E7F4EB;color:#2E6B4F;font-weight:700}
+  .sp-seat b{font-size:30pt;line-height:1.2;color:#21503A}.sp-seat span:last-child{font-weight:400;color:#4B6657}
+  .sp-note{margin-top:5mm;font-size:9.5pt;line-height:1.45;color:#2F4D3D}.sp-note b{font-size:10pt;color:#1D3A2C}.sp-note ol{margin:0;padding-left:5mm}.sp-note li{font-size:9.5pt}
+  .sp-foot{margin-top:auto;padding-top:4mm;text-align:center;font-size:9pt;line-height:1.4;color:#7C9487}.sp-foot small{display:block;font-size:8pt;color:#A3B5AA}
+}

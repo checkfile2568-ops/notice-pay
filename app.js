@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const C = window.NP_CONFIG || {};
-  const UI_VERSION = '0.7.60';
+  const UI_VERSION = '0.7.61';
   let navEpoch = 0;
   const requestKeys = new Map();
   const $ = (s, el) => (el || document).querySelector(s);
@@ -828,9 +828,8 @@
       pts.map((p, i) => '<circle class="pt" style="--i:' + i + '" cx="' + p[0] + '" cy="' + p[1].toFixed(1) + '" r="' + (i === pts.length - 1 ? 3.2 : 2.2) + '" fill="' + (i === pts.length - 1 ? '#2E6B4F' : '#fff') + '" stroke="#2E6B4F" stroke-width="1.6"/>' +
         '<text class="pt" style="--i:' + i + ';font-variant-numeric:tabular-nums" x="' + p[0] + '" y="' + (H - 6) + '" text-anchor="middle" font-size="' + (opt.fs || 12) + '" fill="#4b5d53">' + esc(fmt(a[i])) + '</text>').join('') + '</svg>';
   }
+  /** 0.7.61 กดแล้วดาวน์โหลดไฟล์รูปทันที (ไม่เปิดเมนูแชร์) */
   async function ostSavePng(blob, name, msg) {
-    const file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null;
-    if (file && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     toast(msg);
@@ -2823,74 +2822,98 @@
     });
   }
 
-  /**
-   * 0.7.13 ใบแบ่งยอด 60:40 เป็นรูป PNG (แชร์/บันทึกจากมือถือได้) — ครบรายผู้ส่ง ยอด 60% ยอดโอนคืน 40% กองกลาง เศษยกมา ได้คนละ เศษยกไป
-   * วาดด้วย canvas จากข้อมูลรอบ (ไม่ถ่ายหน้าจอ) จึงได้ทุกแถวแม้หน้าจอเลื่อน
-   */
-  async function saveRoundImage(d) {
-    loadSarabun();
-    try { await Promise.race([Promise.all([document.fonts.load('400 28px Sarabun'), document.fonts.load('700 28px Sarabun')]), new Promise((res) => setTimeout(res, 2000))]); } catch (e) { /* ใช้ฟอนต์สำรอง */ }
+  /* ---------- 0.7.61 ใบแบ่งยอด 60:40 ขนาด A4 หนึ่งหน้า ----------
+   * splitSheet = เนื้อหาชุดเดียว ใช้ทั้งใบพิมพ์ (printPayout) และรูป PNG (saveRoundImage) จึงตรงกันเสมอ
+   * ตัวเลขทุกช่องมาจากรอบที่บันทึก ไม่คำนวณใหม่ */
+  const REPORT_SYSTEM = 'ระบบบริหารจัดการค่าส่งคำคู่ความ';
+  function splitSheet(d) {
     const r = d.round, names = d.officers, free = r.round_type === 'FREE';
     const amtOf = (l) => free ? l.budget : (r.round_type === 'PAID' ? l.paid : l.total);
-    const cntOf = (l) => free ? l.n_budget : (r.round_type === 'PAID' ? l.n_paid : (l.n_paid || 0) + (l.n_budget || 0));
-    const W = 1080, P = 48, RH = 56, F = '"Sarabun","TH Sarabun New","Noto Sans Thai",sans-serif';
-    const pool = [['ยอดโอนคืน 40%', baht2(r.pool40)], ['เศษยกมาจากรอบก่อน', baht2(r.carry_in)], ['รวมกองกลาง', baht2(r.pool_total)],
-      ['คนนั่งงาน ' + num(r.seats) + ' คน ได้คนละ', baht2(r.per_seat) + ' ฿', 1], ['จ่ายรวม (' + num(r.seats) + ' × ' + baht2(r.per_seat) + ')', baht2(r.paid_out)]]
-      .concat(r.extra_one ? [['เศษให้ 1 คน', baht2(r.extra_one)]] : []).concat([['เศษยกไปรอบหน้า', baht2(r.carry_out)]]);
-    const H = 250 + RH * (d.lines.length + 2) + 40 + pool.length * 50 + 40 + 185;
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const g = cv.getContext('2d');
-    const txt = (t, x, y, o) => { o = o || {}; g.font = (o.b ? '700 ' : '400 ') + (o.s || 26) + 'px ' + F; g.fillStyle = o.c || '#1d2b24'; g.textAlign = o.a || 'left'; g.fillText(String(t), x, y); };
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#e7f2ea'; g.fillRect(0, 0, W, 190);
+    const cntOf = (l) => Number(free ? l.n_budget : (r.round_type === 'PAID' ? l.n_paid : (l.n_paid || 0) + (l.n_budget || 0))) || 0;
+    const n = d.lines.length;
+    const sh = {
+      cancelled: r.status === 'CANCELLED',
+      title: 'ใบแบ่งยอดค่าหมาย 60 : 40 (' + (free ? 'หมายศาล' : 'หมายเงิน') + ')', date: 'วันที่ ' + dLong(r.pay_date),
+      sub: 'รอบ ' + r.round_id + (free && r.cutoff_date ? ' · หมายที่ลงข้อมูลถึงวันที่ ' + dLong(r.cutoff_date) : ''),
+      rows: d.lines.map((l, i) => [String(i + 1), oFull(names, l.officer_id), num(cntOf(l)), baht2(amtOf(l)), baht2(l.c60), baht2(l.c40)]),
+      sum: ['', 'รวม', num(d.lines.reduce((a, l) => a + cntOf(l), 0)), baht2(r.total), baht2(r.courier60), baht2(r.pool40)],
+      pool: [['ยอดโอนคืน 40%', baht2(r.pool40)], ['ยอดยกมา', baht2(r.carry_in), 'carry'], ['จ่ายสัปดาห์ (' + num(r.seats) + ' คน × ' + baht2(r.per_seat) + ')', baht2(r.paid_out)]]
+        .concat(r.extra_one ? [['เศษให้ 1 คน', baht2(r.extra_one)]] : []).concat([['ยอดยกไป', baht2(r.carry_out), 'carry'], ['รวมยอดเงิน', baht2(r.pool_total), 'total']]),
+      seat: { label: 'คนนั่งงาน ' + num(r.seats) + ' คน ได้คนละ', value: baht2(r.per_seat) },
+      notes: ['วิธีปัดเศษ: ' + (r.policy_th || '—'), 'ที่มาของยอด: ' + (r.source_label || '—') + (r.carry_note ? ' (' + r.carry_note + ')' : '')]
+        .concat(free ? ['รายการที่ยังไม่เสนอเบิกจ่าย ' + num(r.n_excluded) + ' รายการ ยกไปรอบหน้า'] : [])
+        .concat(r.payment_status === 'PAID' ? ['จ่ายเงินจริง ' + thDate(r.payment_date) + (r.payment_ref ? ' · หลักฐาน ' + r.payment_ref : '')] : [])
+        .concat(['บัญชีแบ่งยอด 60 : 40 เป็นบัญชีคำนวณภายใน แยกจากเอกสารเบิกจ่ายทางราชการ']),
+      credit: String(C.REPORT_CREDIT || '').trim()
+    };
+    // ความสูงแถว (มม.) เฉลี่ยจากที่ว่างจริงของหน้า A4 หลังหักหัว ยอดกองกลาง หมายเหตุ และท้ายหน้า
+    const noteLines = sh.notes.reduce((a, t) => a + Math.ceil(t.length / 95), 1);
+    sh.rh = Math.max(5.6, Math.min(11, (213 - sh.pool.length * 8.4 - noteLines * 5 - 11) / (n + 1)));
+    return sh;
+  }
+  const SHEET_HEAD = ['ที่', 'ชื่อ – สกุล', 'เรื่อง', 'ยอดเงิน (บาท)', 'เจ้าหน้าที่ส่งหมาย|60%', 'ยอดโอนคืน|40%'], SHEET_HH = 11;   // | = ขึ้นบรรทัดใหม่
+  const SHEET_W = [11, 62, 16, 31, 32, 30];   // มม. รวม 182 = กว้าง A4 หักขอบข้างละ 14
+
+  /** รูป PNG ขนาด A4 300 จุดต่อนิ้ว วาดจากข้อมูลรอบ (ไม่ถ่ายหน้าจอ) */
+  async function saveRoundImage(d) {
+    await sarabunReady();
+    const r = d.round, free = r.round_type === 'FREE', sh = splitSheet(d), PX = 2480 / 210, X = 14, W = 182, F = '"Sarabun","TH Sarabun New","Noto Sans Thai",sans-serif';
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'), H = 297, pt = 0.3528;
+    cv.width = 2480; cv.height = 3508; g.scale(PX, PX);
+    const font = (s, b) => { g.font = (b ? '700 ' : '400 ') + (s * pt).toFixed(3) + 'px ' + F; };
+    const txt = (t, x, y, o) => { o = o || {}; let s = o.s || 12; font(s, o.b); if (o.w) while (s > 7 && g.measureText(String(t)).width > o.w) font(s -= 0.5, o.b); g.fillStyle = o.c || '#1D3A2C'; g.textAlign = o.a || 'left'; g.textBaseline = 'alphabetic'; g.fillText(String(t), x, y); };
+    const box = (x, y, w, h, rad, fill, line) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (line) { g.strokeStyle = line; g.lineWidth = 0.3; g.stroke(); } };
+    const LINE = '#8FB09D', mid = (y, h, s) => y + h / 2 + s * pt * 0.35;
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 210, H);
+    // หัวเอกสาร
+    let y = 12; const hg = g.createLinearGradient(X, y, X + W, y + 32); hg.addColorStop(0, '#E3F2E7'); hg.addColorStop(1, '#F6FBF4'); box(X, y, W, 32, 4, hg, '#C9E0D0');
     const seal = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = C.SEAL_URL || 'court-seal.webp'; setTimeout(() => res(null), 1500); });
-    if (seal) { try { const scale = Math.min(110 / seal.naturalWidth, 110 / seal.naturalHeight); const w = seal.naturalWidth * scale, h = seal.naturalHeight * scale; g.drawImage(seal, P + (110 - w) / 2, 36 + (110 - h) / 2, w, h); } catch (e) { /* ข้ามตรา */ } }
-    const tx = seal ? P + 130 : P;
-    txt('ศาลจังหวัดลพบุรี', tx, 70, { s: 28, b: 1, c: '#2f6b4a' });
-    txt('ใบแบ่งยอดค่าหมาย 60 : 40 · ' + (RTYPE_TH[r.round_type] || ''), tx, 112, { s: 34, b: 1 });
-    txt('วันที่จ่าย ' + dLong(r.pay_date) + ' · รอบ ' + r.round_id + (free && r.cutoff_date ? ' · ลงข้อมูลถึง ' + thDate(r.cutoff_date) : ''), tx, 152, { s: 22, c: '#4b5d53' });
-    if (r.status === 'CANCELLED') txt('ยกเลิกแล้ว', W - P, 70, { s: 30, b: 1, c: '#b3261e', a: 'right' });
-    const cols = [{ t: 'ที่', x: P + 10, a: 'left' }, { t: 'ผู้ส่งหมาย', x: P + 70, a: 'left' }, { t: 'เรื่อง', x: 540, a: 'right' },
-      { t: 'ยอดเงิน', x: 720, a: 'right' }, { t: 'เจ้าหน้าที่ส่งหมาย', x: 868, a: 'right', sub: '60%' }, { t: 'ยอดโอนคืน', x: W - P - 10, a: 'right', sub: '40%' }];
-    let y = 230;
-    g.fillStyle = '#f1f5f2'; g.fillRect(P, y - 36, W - 2 * P, RH);
-    cols.forEach((c) => { txt(c.t, c.x, y-(c.sub?9:0), { s: c.sub?18:22, b: 1, a: c.a, c: '#4b5d53' }); if(c.sub)txt(c.sub,c.x,y+12,{s:18,b:1,a:c.a,c:'#4b5d53'}); });
-    d.lines.forEach((l, i) => {
-      y += RH; if (i % 2) { g.fillStyle = '#fafcfb'; g.fillRect(P, y - 36, W - 2 * P, RH); }
-      txt(i + 1, cols[0].x, y, { s: 24 }); txt(oFull(names, l.officer_id), cols[1].x, y, { s: 24 });
-      txt(num(cntOf(l) || 0), cols[2].x, y, { s: 24, a: 'right' }); txt(baht2(amtOf(l)), cols[3].x, y, { s: 24, a: 'right' });
-      txt(baht2(l.c60), cols[4].x, y, { s: 24, a: 'right' }); txt(baht2(l.c40), cols[5].x, y, { s: 24, b: 1, a: 'right' });
-    });
-    y += RH; g.fillStyle = '#d6e6dc'; g.fillRect(P, y - 40, W - 2 * P, 2);
-    txt('รวม', cols[1].x, y, { s: 26, b: 1 }); txt(num(d.lines.reduce((a, l) => a + (cntOf(l) || 0), 0)), cols[2].x, y, { s: 26, b: 1, a: 'right' });
-    txt(baht2(r.total), cols[3].x, y, { s: 26, b: 1, a: 'right' }); txt(baht2(r.courier60), cols[4].x, y, { s: 26, b: 1, a: 'right' }); txt(baht2(r.pool40), cols[5].x, y, { s: 26, b: 1, a: 'right' });
-    y += 50; g.fillStyle = '#eef4f0'; g.fillRect(P, y, W - 2 * P, pool.length * 50 + 24);
-    y += 12;
-    pool.forEach((p) => { y += 50; txt(p[0], P + 24, y - 14, { s: p[2] ? 28 : 24, b: p[2] }); txt(p[1], W - P - 24, y - 14, { s: p[2] ? 34 : 24, b: 1, a: 'right', c: p[2] ? '#1f5a3c' : '#24507a' }); });
-    y += 60;
-    txt(r.payment_status === 'PAID' ? 'จ่ายเงินจริง ' + thDate(r.payment_date) + ' · หลักฐาน ' + (r.payment_ref || '') : 'สถานะ: ยืนยันรอบแล้ว · ยังไม่บันทึกหลักฐานจ่ายในระบบ', P, y, { s: 22, c: r.payment_status === 'PAID' ? '#2f7a4f' : '#8a5a00' });
-    txt('วิธีปัดเศษ: ' + (r.policy_th || '—') + ' · ที่มา: ' + (r.source_label || '—'), P, y + 36, { s: 20, c: '#4b5d53' });
-    txt('บัญชีคำนวณภายใน (ข้อตกลง 60:40) แยกจากเอกสารเบิกจ่ายทางราชการ · สร้างรูปเมื่อ ' + new Date().toLocaleString('th-TH'), P, y + 70, { s: 20, c: '#6b7b72' });
-    txt(PRIVACY_TH, P, y + 104, { s: 20, b: 1, c: '#2f6b4a' });
+    if (seal) { try { const k = Math.min(24 / seal.naturalWidth, 26 / seal.naturalHeight), w = seal.naturalWidth * k, h = seal.naturalHeight * k; g.drawImage(seal, X + 5 + (24 - w) / 2, y + 3 + (26 - h) / 2, w, h); } catch (e) { /* ข้ามตรา */ } }
+    const tx = X + 34, tw = W - 38; txt('ศาลจังหวัดลพบุรี', tx, y + 8, { s: 12, b: 1, c: '#2E6B4F' }); txt(sh.title, tx, y + 16, { s: 18, b: 1, c: '#21503A', w: tw }); txt(sh.date, tx, y + 23, { s: 13, b: 1 }); txt(sh.sub, tx, y + 28.6, { s: 9.5, c: '#4B6657', w: tw });
+    if (sh.cancelled) txt('ยกเลิกแล้ว', X + W - 5, y + 8, { s: 14, b: 1, c: '#B4232A', a: 'right' });
+    y += 37;
+    // ตารางแถวเท่ากัน มีเส้นครบ
+    const table = (x, top, ws, rows, rh, hh) => { const w = ws.reduce((a, b) => a + b, 0), h0 = hh || rh, h = h0 + rh * (rows.length - 1), at = (i) => i ? top + h0 + (i - 1) * rh : top, ht = (i) => i ? rh : h0;
+      g.save(); box(x, top, w, h, 2.5); g.clip(); rows.forEach((row, i) => { g.fillStyle = row.bg || '#ffffff'; g.fillRect(x, at(i), w, ht(i) + 0.02); }); g.restore();
+      g.strokeStyle = LINE; g.lineWidth = 0.22; g.beginPath(); for (let i = 1; i < rows.length; i++) { g.moveTo(x, at(i)); g.lineTo(x + w, at(i)); } let cx = x; ws.slice(0, -1).forEach((v) => { cx += v; g.moveTo(cx, top); g.lineTo(cx, top + h); }); g.stroke(); box(x, top, w, h, 2.5, null, LINE);
+      rows.forEach((row, i) => { let c = x; row.t.forEach((t, k) => { const a = row.a ? row.a[k] : 'left', px = a === 'right' ? c + ws[k] - 2.5 : a === 'center' ? c + ws[k] / 2 : c + 2.5, s = row.s || 12, L = String(t).split('|'), gap = s * pt * 1.25;
+        L.forEach((v, q) => txt(v, px, mid(at(i), ht(i), s) + (q - (L.length - 1) / 2) * gap, { s: s, b: row.b === true || (row.b && row.b[k]), a: a, c: row.c, w: ws[k] - 3 })); c += ws[k]; }); });
+      return top + h; };
+    const A = ['center', 'left', 'right', 'right', 'right', 'right'], fs = sh.rh >= 8 ? 12 : sh.rh >= 6.6 ? 11 : 9.5;
+    y = table(X, y, SHEET_W, [{ t: SHEET_HEAD, a: SHEET_HEAD.map(() => 'center'), b: true, s: 10.5, bg: '#DDF0E2', c: '#21503A' }]
+      .concat(sh.rows.map((t, i) => ({ t: t, a: A, s: fs, b: [0, 0, 0, 0, 0, 1], bg: i % 2 ? '#F5FAF6' : '#ffffff' })), [{ t: sh.sum, a: A, s: fs, b: true, bg: '#FFD89B' }]), sh.rh, SHEET_HH) + 6;
+    // ยอดกองกลาง + ได้คนละ
+    const py = y, pw = [76, 36]; y = table(X, y, pw, sh.pool.map((p) => ({ t: [p[0], p[1]], a: ['left', 'right'], b: p[2] === 'total' ? true : [0, 1], s: p[2] === 'total' ? 13 : 12, bg: p[2] === 'total' ? '#FFD89B' : p[2] ? '#FFF4BF' : '#ffffff' })), 8.4);
+    const bx = X + 118, bw = W - 118; box(bx, py, bw, y - py, 4, '#E7F4EB', '#B9D8C4');
+    const cy = py + (y - py) / 2; txt(sh.seat.label, bx + bw / 2, cy - 8, { s: 12, b: 1, c: '#2E6B4F', a: 'center', w: bw - 6 }); txt(sh.seat.value, bx + bw / 2, cy + 4.5, { s: 30, b: 1, c: '#21503A', a: 'center', w: bw - 6 }); txt('บาท', bx + bw / 2, cy + 12, { s: 12, c: '#4B6657', a: 'center' });
+    // หมายเหตุ ตัดบรรทัดตามคำไทย
+    y += 8; txt('หมายเหตุ', X, y, { s: 10, b: 1 });
+    const words = (t) => typeof Intl !== 'undefined' && Intl.Segmenter ? Array.from(new Intl.Segmenter('th', { granularity: 'word' }).segment(t), (x) => x.segment) : Array.from(t);
+    sh.notes.forEach((t, i) => { let line = ''; const put = () => { y += 5; txt(line.trim(), X + 5, y, { s: 9.5, c: '#2F4D3D' }); line = ''; }; font(9.5); const no = (i + 1) + '.'; txt(no, X, y + 5, { s: 9.5, c: '#2F4D3D' });
+      words(t).forEach((w) => { font(9.5); if (line && g.measureText(line + w).width > W - 5) put(); line += w; }); if (line.trim()) put(); });
+    // ท้ายหน้า
+    txt(REPORT_SYSTEM, 105, sh.credit ? 281 : 284, { s: 9, c: '#7C9487', a: 'center' }); if (sh.credit) txt(sh.credit, 105, 285.5, { s: 8, c: '#A3B5AA', a: 'center' });
     const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
     if (!blob) throw new Error('สร้างรูปไม่สำเร็จ');
-    const name = 'ใบแบ่งยอด-' + String(r.pay_date).slice(0, 10) + '-' + (free ? 'หมายฟรี' : 'หมายเงิน') + '.png';
-    const file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null;
-    if (file && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-    toast('บันทึกรูปใบแบ่งยอดแล้ว');
+    await ostSavePng(blob, 'ใบแบ่งยอด-' + String(r.pay_date).slice(0, 10) + '-' + (free ? 'หมายฟรี' : 'หมายเงิน') + '.png', 'ดาวน์โหลดรูปใบแบ่งยอดแล้ว');
   }
 
   function loadSarabun() {
     if (document.getElementById('fSarabun')) return;
     const l = document.createElement('link'); l.id = 'fSarabun'; l.rel = 'stylesheet';
-    l.href = 'https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap'; document.head.appendChild(l);
+    l.href = 'https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap'; l.onload = l.onerror = () => { l.dataset.done = '1'; }; document.head.appendChild(l);
   }
-  async function printArea(html) {
+  /** รอไฟล์ฟอนต์จริงก่อนวาด/พิมพ์ (ไม่เกิน 3 วินาที แล้วใช้ฟอนต์สำรอง) */
+  async function sarabunReady() {
+    loadSarabun(); const l = document.getElementById('fSarabun'), end = Date.now() + 3000;
+    while (l && !l.dataset.done && !l.sheet && Date.now() < end) await new Promise((res) => setTimeout(res, 50));
+    try { await Promise.race([Promise.all([document.fonts.load('400 28px Sarabun', 'กA1'), document.fonts.load('700 28px Sarabun', 'กA1')]), new Promise((res) => setTimeout(res, Math.max(300, end - Date.now())))]); } catch (e) { /* ใช้ฟอนต์สำรอง */ }
+  }
+  async function printArea(html, plain) {
     let pa = document.getElementById('printArea');
     if (!pa) { pa = document.createElement('div'); pa.id = 'printArea'; document.body.appendChild(pa); }
-    pa.innerHTML = html + '<p class="pr-privacy">' + PRIVACY_TH + '</p>';
+    if (plain) pa.innerHTML = html;
+    else pa.innerHTML = html + '<p class="pr-privacy">' + PRIVACY_TH + '</p>';
     try { await Promise.race([document.fonts.load('16pt Sarabun'), new Promise((res) => setTimeout(res, 1500))]); } catch (e) { /* ฟอนต์สำรอง */ }
     const img = pa.querySelector('img');
     if (img && !img.complete) await new Promise((res) => { img.onload = img.onerror = res; setTimeout(res, 1500); });
@@ -2898,26 +2921,21 @@
   }
   const dLong = (iso) => iso ? new Date(String(iso).slice(0, 10) + 'T00:00:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
 
-  /** ใบแบ่งยอดแบบศาล: เจ้าหน้าที่ส่งหมาย 60% · ยอดโอนคืน 40% · เศษยกมา/ยกไป · ได้คนละ */
+  /** ใบพิมพ์แบ่งยอด 60:40 ขนาด A4 หนึ่งหน้า */
   async function printPayout(d) {
-    loadSarabun();
-    const r = d.round, names = d.officers, free = r.round_type === 'FREE';
-    const amtOf = (l) => free ? l.budget : (r.round_type === 'PAID' ? l.paid : l.total);
-    const rows = d.lines.map((l, i) => '<tr><td class="c">' + (i + 1) + '</td><td>' + esc(oFull(names, l.officer_id)) + '</td><td class="n">' + baht2(amtOf(l)) +
-      '</td><td class="n">' + baht2(l.c60) + '</td><td class="n"><b>' + baht2(l.c40) + '</b></td><td class="c">☐</td></tr>').join('');
-    await printArea('<div class="pr-head"><img src="court-seal.webp" alt=""><div class="pr-court">ศาลจังหวัดลพบุรี</div>' +
-      '<div class="pr-title">ใบแบ่งยอดค่าหมาย ๖๐ : ๔๐ วันที่ ' + esc(dLong(r.pay_date)) + ' (' + esc(free ? 'หมายศาล' : 'หมายเงิน') + ')</div>' +
-      '<div class="pr-sub">รอบ ' + esc(r.round_id) + (free ? ' · หมายที่ลงข้อมูลถึงวันที่ ' + esc(dLong(r.cutoff_date)) : '') + (r.status === 'CANCELLED' ? ' · <b>ยกเลิกแล้ว</b>' : '') + '</div></div>' +
-      '<table class="pr-tbl"><thead><tr><th>ที่</th><th>ชื่อ – สกุล</th><th>ยอดเงิน (บาท)</th><th>เจ้าหน้าที่ส่งหมาย ๖๐%</th><th>ยอดโอนคืน ๔๐%</th><th>ตรวจสอบการโอนคืน</th></tr></thead><tbody>' + rows +
-      '<tr class="pr-sum"><td></td><td><b>รวม</b></td><td class="n"><b>' + baht2(r.total) + '</b></td><td class="n"><b>' + baht2(r.courier60) + '</b></td><td class="n"><b>' + baht2(r.pool40) + '</b></td><td></td></tr></tbody></table>' +
-      '<table class="pr-tbl" style="width:60%;margin-top:10px"><tbody><tr><td>ยอดโอนคืน ๔๐%</td><td class="n">' + baht2(r.pool40) + '</td></tr><tr class="pr-carry"><td>ยอดยกมา</td><td class="n">' + baht2(r.carry_in) + '</td></tr>' +
-      '<tr><td>จ่ายสัปดาห์ (' + num(r.seats) + ' คน × ' + baht2(r.per_seat) + ')</td><td class="n"><b>' + baht2(r.paid_out) + '</b></td></tr>' + (r.extra_one ? '<tr><td>เศษให้ 1 คน</td><td class="n">' + baht2(r.extra_one) + '</td></tr>' : '') +
-      '<tr class="pr-carry"><td>ยอดยกไป</td><td class="n">' + baht2(r.carry_out) + '</td></tr><tr class="pr-total"><td><b>รวมยอดเงิน</b></td><td class="n"><b>' + baht2(r.pool_total) + '</b></td></tr></tbody></table>' +
-      '<div class="pr-note"><b>หมายเหตุ</b> ๑. วิธีปัดเศษ: ' + esc(r.policy_th) + ' ๒. ที่มาของยอด: ' + esc(r.source_label || '—') + ' ' +
-      (free ? '๓. รายการที่ยังไม่เสนอเบิกจ่าย ' + num(r.n_excluded) + ' รายการ ยกไปรอบหน้า ' : '') + (r.carry_note ? '(' + esc(r.carry_note) + ') ' : '') +
-      (free ? '๔.' : '๓.') + ' บัญชีแบ่งยอด ๖๐ : ๔๐ เป็นบัญชีคำนวณภายใน แยกจากเอกสารเบิกจ่ายทางราชการ</div>' +
-      '<div class="pr-sign"><div>ลงชื่อ ......................................................... ผู้จัดทำ<br>(' + esc(S.user ? S.user.name : '') + ')<br>ตำแหน่ง .........................................................</div>' +
-      '<div>ลงชื่อ ......................................................... ผู้ตรวจสอบ<br>(.........................................................)<br>ตำแหน่ง .........................................................</div></div>');
+    await sarabunReady();
+    const sh = splitSheet(d), fs = sh.rh >= 8 ? 12 : sh.rh >= 6.6 ? 11 : 9.5, cls = ['c', '', 'n', 'n', 'n', 'n'];
+    // ชื่อยาวย่อตัวอักษรให้อยู่บรรทัดเดียว (เท่ากับในรูป PNG) แถวจึงไม่สูงเกินหน้า
+    const mc = document.createElement('canvas').getContext('2d'), mmOf = (t, pt) => { if (!mc) return 0; mc.font = '400 100px Sarabun,"TH Sarabun New",sans-serif'; return mc.measureText(t).width / 100 * pt * 0.3528; };
+    const nameHtml = (t) => { let p = fs; while (p > 7 && mmOf(t, p) > SHEET_W[1] - 6) p -= 0.5; return '<span class="sp-nm"' + (p < fs ? ' style="font-size:' + p + 'pt"' : '') + '>' + esc(t) + '</span>'; };
+    const tr = (t, k, bold) => '<tr' + (k ? ' class="' + k + '"' : '') + '>' + t.map((v, i) => '<td class="' + cls[i] + '">' + (bold || i === 5 ? '<b>' + esc(v) + '</b>' : i === 1 ? nameHtml(v) : esc(v)) + '</td>').join('') + '</tr>';
+    await printArea('<section class="sp-sheet" style="--rh:' + sh.rh.toFixed(2) + 'mm;--fs:' + fs + 'pt">' +
+      '<div class="sp-head"><img src="court-seal.webp" alt=""><div><div class="sp-court">ศาลจังหวัดลพบุรี' + (sh.cancelled ? '<b class="sp-x">ยกเลิกแล้ว</b>' : '') + '</div><div class="sp-title">' + esc(sh.title) + '</div><div class="sp-date">' + esc(sh.date) + '</div><div class="sp-sub">' + esc(sh.sub) + '</div></div></div>' +
+      '<table class="pr-tbl sp-main"><colgroup>' + SHEET_W.map((w) => '<col style="width:' + (w / 182 * 100).toFixed(3) + '%">').join('') + '</colgroup><thead><tr>' + SHEET_HEAD.map((h) => '<th>' + esc(h).replace('|', '<br>') + '</th>').join('') + '</tr></thead><tbody>' + sh.rows.map((t) => tr(t)).join('') + tr(sh.sum, 'pr-sum', true) + '</tbody></table>' +
+      '<div class="sp-low"><table class="pr-tbl sp-pool"><tbody>' + sh.pool.map((p) => p[2] === 'total' ? '<tr class="pr-total"><td><b>รวมยอดเงิน</b></td><td class="n"><b>' + esc(p[1]) + '</b></td></tr>' : '<tr' + (p[2] ? ' class="pr-carry"' : '') + '><td>' + esc(p[0]) + '</td><td class="n"><b>' + esc(p[1]) + '</b></td></tr>').join('') + '</tbody></table>' +
+      '<div class="sp-seat"><span>' + esc(sh.seat.label) + '</span><b>' + esc(sh.seat.value) + '</b><span>บาท</span></div></div>' +
+      '<div class="sp-note"><b>หมายเหตุ</b><ol>' + sh.notes.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol></div>' +
+      '<div class="sp-foot">' + REPORT_SYSTEM + (sh.credit ? '<small>' + esc(sh.credit) + '</small>' : '') + '</div></section>', true);
   }
 
   /** บัญชีหมายฟรีที่ขอเบิก (รายคน รายเรื่อง) — ร่างก่อนยืนยัน หรือของรอบที่ยืนยันแล้ว */
