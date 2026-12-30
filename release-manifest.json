@@ -1,21 +1,21 @@
 {
-  "version": "0.7.61",
+  "version": "0.7.62",
   "release_state": "CANDIDATE_NOT_DEPLOYED",
-  "source_basis": "Deployed web/API 0.7.60; schema 0.7.45 unchanged",
+  "source_basis": "Deployed web 0.7.61 and API 0.7.60; schema 0.7.45 unchanged",
   "backend_changed": "No functional change. Source Config.js differs from deployed 0.7.60 only in API_VERSION; live Apps Script stays at 0.7.60 unless Config.gs is redeployed",
   "web": {
     "court-seal.webp": "59d21721f76a54602935f30a56e7dcaca367e3e4ab39e8c6c6160a9bc2e58857",
     "workbench-ui.js": "dcc69ed2198dd543dac67ba6293e96ca86d66a1b29dbda1b0bf8e4f7ed74f787",
-    "app.js": "b37f3f4229a7653607d0d5e0e240ead1f25fb079eeca2c3b84f64cd056dfd6c3",
+    "app.js": "48d2a3f6b1ce29bed3cedbfdcaf2485d7f01bb614684c911e73db4417000aaa6",
     "apple-touch-icon.png": "818d23c0d470f3dbe9b541da7c945698d84aa02190ef28fa6a1e74390d405648",
     "workbench.css": "57ec7b98a0d2d2998795ee1a7ad3e7230795a1f42aa9d9d6b7c36dc032787926",
     "import-formats.js": "edc2fa8ec26b6b713bf654b513b2594cebed944d530133bc83bcb286259e87d1",
     "report-export.js": "61b2798aecfaa4ca79e35e0b26534b3d06b2a85316237770052463b302165c25",
-    "app.css": "6f9f1089696e1b0390e2175689f21125d8c52bfc957a07255caa950bb2697bfd",
-    "index.html": "f60f7c92b04e290afd01ce7be121578bc60bac176e7968f2740183623301b3c4",
+    "app.css": "ae26b5b4652e0865d61aed8fafb33fc575239a583f4afaa9f1dffa5695db3f08",
+    "index.html": "98fc032e471ce442924d1abd36d1dbc5c1da73a8a9e613d0a109cfd634229cda",
     "finance.css": "0a4bc4b3f49f050a0a74d9412ac7ef47a283c3daeae0fa852fd384fdc87f2dc6",
-    "sw.js": "ab0b8323d94d4260fd6c3da67892ff05fa814d70a6bc82ebccaf0bbc67b049ee",
-    "config.js": "0f0654bc6708a315f8018403b627ce2a596d894adaa99ef85d0b55136f2a5dd2",
+    "sw.js": "c066ba67d6b82a6b538b64742c33596df2accc3fe56ccfba51fccb0ebddf185a",
+    "config.js": "2898f44246cdb45f5de9131a4f0be4a4cfac59bf20cf9aabbe44135a66c28259",
     "finance-ui.js": "6bbbfaa6441d9be4a079a244ee06212f1ab67543634685b0cb48f33dbdaf6dac",
     "tools/party-cleaner/README.md": "7e095df60c0913400afae470b11338aa1f37323ad80c6d31ea516b8ca003e2b8",
     "tools/party-cleaner/notice-pay-party-cleaner-offline.html": "b54e4f3cf2328be63bc812acfe1b847254177c5e3dcc25c2227ffbb695987954",
@@ -25,7 +25,7 @@
   },
   "backend": {
     "Payout.js": "e10ba001cd7dbfa037590cb58409d6180d8976a42013c465a29b647470e65391",
-    "Config.js": "b607ed1e1db269b995e085960f05cf387abc51f8e6819022081a2bb208575654",
+    "Config.js": "634545e3a84f6d1ca4786c38a4bb196b9b9d87677eafd65aeb5414dbf30492e7",
     "Db.js": "92764c3b5d35bb54ed60640c4654ef8c74732cc746b4994e250059a84172ed9e",
     "Dashboard.js": "a0765ad3a95fe4dec50128cd613b357d8a5731bf87b2722f0db79ac0d46bbd21",
     "Ledger.js": "afd77b16f466b8ace91e314a98d0478d066246ba01eaf2768a58ddddff75c0bf",
@@ -47,21 +47,19 @@
   },
   "privacy": "No court records, database IDs, credentials or live results included",
   "cleaner_build": "20261203-1",
-  "source_commit": "687ad7c56b8f4a29e9bd29cdc14877b985a384ed",
+  "source_commit": "f8839f918d25e5c75fb0b5bc12d0ae29b2682633",
   "api_url_sha256": "14b57b6b6f68e5b4a87e0f347671335a654e17d5616a400d73ebc71066f69b47",
   "deployment": {
     "api": "0.7.60",
-    "ui": "0.7.60",
+    "ui": "0.7.61",
     "schema": "0.7.45"
   },
-  "manifest_note": "Manifest was not updated for 0.7.54-0.7.60 and was stale at 0.7.53; this entry records the 0.7.61 candidate. The release guard is unchanged.",
   "verification": {
-    "node_suites": "81/81 test files (synthetic data, local run)",
+    "node_suites": "82/82 test files (synthetic data, local run)",
     "browser_suites": "9/9 required (synthetic data, local run)",
     "production": "Not performed",
     "rollback": {
-      "public_commit": "70e15e6f75a29b47221771a4b369511dc33a0de9"
-    },
-    "ci_run": 52478349574
+      "public_commit": "2de86044bd4dfdbf4745eabbf4ed050e4dbf1d75"
+    }
   }
 }

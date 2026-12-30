@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const C = window.NP_CONFIG || {};
-  const UI_VERSION = '0.7.61';
+  const UI_VERSION = '0.7.62';
   let navEpoch = 0;
   const requestKeys = new Map();
   const $ = (s, el) => (el || document).querySelector(s);
@@ -1145,7 +1145,33 @@
   }
   const amtOf = (v) => { const t=digits(v).trim().replace(/,/g,''); if(!/^\d+(?:\.\d{1,2})?$/.test(t)) throw new Error('จำนวนเงินไม่ถูกต้อง: '+String(v)); const n=Number(t); if(!Number.isFinite(n))throw new Error('จำนวนเงินไม่ถูกต้อง'); return n; };
   const firstLine = (v) => String(v || '').split(/\r?\n/)[0].trim();
-  function parseLedger(kind, aoa, wb) {
+  /**
+   * 0.7.62 แปลงข้อผิดพลาดที่อ้าง "ลำดับรายการ" จากเซิร์ฟเวอร์ ให้เป็นเลขแถว Excel + เลขคดี
+   * ใช้ข้อมูลในเครื่องเท่านั้น ไม่ส่งเลขแถวหรือช่องอื่นออกไป · กฎกันซ้ำยังตัดสินที่เซิร์ฟเวอร์เหมือนเดิม
+   */
+  function ledgerErr(e, p) {
+    const at = p && p.at, msg = String(e && e.message || ''); if (!at || !e || e.xl) return e;
+    const cs = (i) => (p.rows[i] || {}).case_no || '—';
+    const one = msg.match(/^แถว (\d+):\s*(.*)$/);
+    if (one && at[one[1] - 1]) { const i = one[1] - 1; e.xl = true; e.message = 'แถว ' + at[i].xl + ' ในไฟล์ Excel (คดี ' + cs(i) + '): ' + one[2]; return e; }
+    const two = msg.match(/แถว (\d+) และ (\d+)/);
+    if (e.code !== 'DUPLICATE' || !two || !at[two[1] - 1] || !at[two[2] - 1]) return e;
+    const pairs = [[two[1] - 1, two[2] - 1]], seen = {}, has = (a, b) => pairs.some((x) => x[0] === a && x[1] === b);
+    // เซิร์ฟเวอร์หยุดที่คู่แรก — หาคู่อื่นที่เหมือนกันทุกช่องให้ครบ จะได้ตรวจครั้งเดียว
+    p.rows.forEach((x, i) => { const k = JSON.stringify([x.pay_date, x.officer, x.case_no, x.recipient, x.receipt_no, x.received_date, x.amount]); if (seen[k] !== undefined) { if (!has(seen[k], i)) pairs.push([seen[k], i]); } else seen[k] = i; });
+    const diff = (a, b) => at[a].head.map((h, c) => h && h !== 'ที่' && String(at[a].r[c]).trim() !== String(at[b].r[c]).trim() ? h : '').filter(Boolean);
+    const list = pairs.map(([a, b]) => { const x = p.rows[a], y = p.rows[b], d = diff(a, b); return { a: at[a].xl, b: at[b].xl, cs: x.case_no || '—', officer: x.officer, receipt: x.receipt_no, date: x.pay_date, amount: x.amount, amount2: y.amount, diff: d }; });
+    e.xl = true; e.pairs = list;
+    e.message = 'พบรายการซ้ำในไฟล์ ' + num(list.length) + ' คู่ · แถว Excel ' + list[0].a + ' และ ' + list[0].b + ' คดี ' + list[0].cs + (list.length > 1 ? ' และอีก ' + num(list.length - 1) + ' คู่' : '');
+    e.html = '<b>พบรายการซ้ำในไฟล์ ' + num(list.length) + ' คู่</b> · ยังไม่ได้นำเข้าไฟล์นี้' +
+      list.slice(0, 20).map((x) => '<div class="dup-pair"><b>แถว Excel ' + x.a + ' และ ' + x.b + '</b> · คดี <b>' + esc(x.cs) + '</b><br>' +
+        [x.officer ? 'ผู้ส่ง ' + esc(x.officer) : '', x.receipt ? 'ใบเสร็จ ' + esc(x.receipt) : 'ไม่มีเลขใบเสร็จ', x.date ? 'จ่าย ' + esc(thDate(x.date)) : '', baht2(x.amount) + (x.amount2 !== x.amount ? ' / ' + baht2(x.amount2) : '') + ' บาท'].filter(Boolean).join(' · ') +
+        '<br>' + (x.diff.length ? 'ช่องที่ต่างกัน: ' + esc(x.diff.join(', ')) : 'ทุกช่องเหมือนกัน (ยกเว้นลำดับที่)') + '</div>').join('') +
+      (list.length > 20 ? '<div class="dup-pair">และอีก ' + num(list.length - 20) + ' คู่</div>' : '') +
+      '<div class="dup-how"><b>ทำต่ออย่างไร:</b> เทียบสองแถวนี้กับใบเสร็จต้นฉบับ · ถ้าเป็นรายการเดียวกัน ลบออก 1 แถวในสำเนาไฟล์แล้วนำเข้าใหม่ · ถ้าเป็นหมายคนละฉบับ อย่าลบ เพราะยอดจะขาด ให้แจ้งผู้ดูแลระบบ</div>';
+    return e;
+  }
+  function parseLedger(kind, aoa, wb, sheet) {
     const thIsoW = (v) => thIso(v, wb);
     const text = (r) => r.map((c) => String(cellVal(c))).join(' ').replace(/\s+/g, ' ').trim();
     const need = kind === 'PAY' ? ['วันที่จ่าย', 'เลขดำที่', 'ส่งหมายถึงใคร', 'ราคา'] : ['เลขดำที่', 'หมายถึงใคร', 'ราคา', 'เจ้าของหมาย'];
@@ -1154,8 +1180,11 @@
     if (hi < 0) throw new Error(kind === 'PAY' ? 'ไม่พบหัวตาราง วันที่จ่าย / เลขดำที่ / ส่งหมายถึงใคร / ราคา — ตรวจว่าเป็นไฟล์ "บัญชีการจ่ายเงินให้เจ้าพนักงานศาล"' : 'ไม่พบหัวตาราง เลขดำที่ / หมายถึงใคร / ราคา / เจ้าของหมาย — ตรวจว่าเป็นไฟล์ "18. บัญชีจ่ายหมาย พนักงานศาลนี้ส่ง หมายฟรี"');
     const H = aoa[hi].map(normH), col = (h) => H.indexOf(normH(h));
     const seq = H.findIndex((h) => h === 'ที่');
+    const ws = wb && wb.Sheets && wb.Sheets[sheet], top = ws && ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']).s.r : 0;   // แถวแรกของชีตอาจไม่ใช่แถว 1
+    const head = aoa[hi].map((c) => String(c || '').replace(/\s+/g, ' ').trim()), at = [];
     const rows = [], groups = []; let officer = '', footer = null, footerN = null;
-    aoa.slice(hi + 1).forEach((r) => {
+    aoa.slice(hi + 1).forEach((r, ri) => {
+      const xl = top + hi + ri + 2;
       const t = text(r);
       if (kind === 'PAY' && /^จ่ายเงินให้/.test(t)) { const m = t.match(/จ่ายเงินให้\s*(.+?)\s*รวมเป็นเงิน\s*([\d,]+(?:\.\d+)?)/); if (m) { officer = m[1].trim(); groups.push({ officer: officer, amount: amtOf(m[2]) }); } return; }
       if (/รวมเป็นเงินทั้งสิ้น|รวมทั้งสิ้น/.test(t)) {
@@ -1164,7 +1193,8 @@
         return;
       }
       if (seq < 0 || !/^\d+$/.test(digits(r[seq]).trim())) return;
-      if (kind === 'PAY' && r[col('วันที่รับเงิน')] && !thIsoW(r[col('วันที่รับเงิน')])) throw new Error('วันที่รับเงินแถว '+(rows.length+1)+' ไม่ถูกต้อง กรุณาใช้วัน/เดือน/ปี 4 หลัก');
+      if (kind === 'PAY' && r[col('วันที่รับเงิน')] && !thIsoW(r[col('วันที่รับเงิน')])) throw new Error('วันที่รับเงินแถว Excel '+xl+' ไม่ถูกต้อง กรุณาใช้วัน/เดือน/ปี 4 หลัก');
+      at.push({ xl: xl, r: r, head: head });
       if (kind === 'PAY') rows.push({ pay_date: thIsoW(r[col('วันที่จ่าย')]), case_no: firstLine(r[col('เลขดำที่')]), recipient: NoticeImportFormat.recipient(firstLine(r[col('เลขดำที่')]), r[col('ส่งหมายถึงใคร')]),
         received_date: thIsoW(r[col('วันที่รับเงิน')]), receipt_no: String(r[col('เลขที่ใบเสร็จ')] || '').trim(), amount: amtOf(r[col('ราคา')]), officer: officer });
       else rows.push({ case_no: firstLine(r[col('เลขดำที่')]), notice_kind: String(r[col('หมายอะไร')] || '').trim(), recipient: NoticeImportFormat.recipient(firstLine(r[col('เลขดำที่')]), r[col('หมายถึงใคร')]),
@@ -1175,14 +1205,15 @@
     const period = aoa.slice(0, Math.max(hi, 0)).map(text).map((t) => t.match(/ตั้งแต่วันที่\s*(.+?)\s*ถึงวันที่\s*(.+?)$/)).filter(Boolean)[0] || [];
     const badDate = kind === 'PAY' ? rows.filter((x) => !x.pay_date).length : 0;
     const grpBad = groups.filter((g) => Math.abs(rows.filter((x) => x.officer === g.officer).reduce((a, x) => a + x.amount, 0) - g.amount) > 0.005).map((g) => g.officer);
-    return { rows: rows, sum: sum, footer: footer, footerN: footerN, groups: groups, grpBad: grpBad, badDate: badDate,
+    return { rows: rows, at: at, sum: sum, footer: footer, footerN: footerN, groups: groups, grpBad: grpBad, badDate: badDate,
              title: title, period: period[1] ? period[1] + ' – ' + period[2] : '', period_from: period[1] || '', period_to: period[2] || '', wrongKind: kind === 'PAY' ? /หมายฟรี/.test(title) && !/จ่ายเงินให้เจ้าพนักงานศาล/.test(title) : /บัญชีการจ่ายเงินให้เจ้าพนักงานศาล/.test(title) };
   }
   async function ledgerFile(revision) {
     const kind = IM.kind; revision = revision || importEpoch;
     try {
+      IM.ledger = null;
       const aoa = XLSX.utils.sheet_to_json(IM.wb.Sheets[IM.sheet], { header: 1, raw: true, defval: '' });
-      const p = IM.ledger = parseLedger(kind, aoa, IM.wb);
+      const p = IM.ledger = parseLedger(kind, aoa, IM.wb, IM.sheet);
       const totOk = p.footer === null || Math.abs(p.footer - p.sum) < 0.005;
       const nOk = p.footerN === null || p.footerN === p.rows.length;
       IM.ledgerOk = totOk && nOk && !p.badDate && !p.grpBad.length && !p.wrongKind && p.rows.length > 0;
@@ -1199,7 +1230,7 @@
       if (revision !== importEpoch) return;
       IM.ledgerBody = {kind:kind, rows:p.rows, file:IM.file, sheet:IM.sheet, commit:true, period_from:p.period_from, period_to:p.period_to, preview_token:r.preview_token, preview_snapshot:r.preview_snapshot || ''};
       drawLedgerPreview(r);
-    } catch (e) { $('#fInfo').innerHTML = '<p class="note r">' + esc(e.message) + '</p>'; }
+    } catch (e) { ledgerErr(e, IM.ledger); if ($('#imPrev') && e.xl) $('#imPrev').innerHTML = ''; $('#fInfo').innerHTML = '<div class="note r">' + (e.html || esc(e.message)) + '</div>'; }
   }
   function drawLedgerPreview(r) {
     const s = r.summary;
@@ -1243,7 +1274,7 @@
         $('#imPrev').innerHTML = '<div class="clay panel"><p class="note g" style="margin:0"><b>นำเข้าเรียบร้อย</b> ชุด ' + esc(x.batch_id) + ' · ' + num(x.imported) + ' รายการ' + (x.skipped_locked ? ' · ข้ามวันที่ตั้งรอบแล้ว ' + num(x.skipped_locked) : '') +
           '</p>'+importOutcomeHtml(x.kind||IM.ledgerBody.kind,x)+'<p class="small">ไปที่ <a href="#" id="lgGo">รอบเบิก / วันจ่าย 60:40</a> เพื่อตั้งรอบ</p></div>';
         $('#lgGo').addEventListener('click', (ev) => { ev.preventDefault(); S.payoutSub = 'list'; go('payout'); });
-      } catch (x) { toast(x.message); b.disabled = false; b.textContent = 'ยืนยันนำเข้า'; }
+      } catch (x) { toast(ledgerErr(x, IM.ledger).message); b.disabled = false; b.textContent = 'ยืนยันนำเข้า'; }
     });
   }
 
@@ -1552,7 +1583,7 @@
           x.inhand = { people: Object.keys(people).length };
           x.rowsN = p.rows.length; x.period = { from: p.period_from, to: p.period_to };
         } else if (x.kind === 'PAY' || x.kind === 'FREE18') {
-          const p = x.ledger = parseLedger(x.kind, aoa, x.wb);
+          const p = x.ledger = parseLedger(x.kind, aoa, x.wb, x.sheet);
           const totOk = p.footer === null || Math.abs(p.footer - p.sum) < 0.005, nOk = p.footerN === null || p.footerN === p.rows.length;
           if (!(totOk && nOk && !p.badDate && !p.grpBad.length && !p.wrongKind && p.rows.length > 0))
             throw new Error(!totOk ? 'ยอดท้ายไฟล์ไม่ตรงผลรวมแถว' : !nOk ? 'จำนวนท้ายไฟล์ไม่ตรง' : p.badDate ? 'อ่านวันที่จ่ายไม่ได้ ' + p.badDate + ' แถว' : p.grpBad.length ? 'ยอดรายคนไม่ตรงหัวกลุ่ม' : p.wrongKind ? 'ชนิดไฟล์ไม่ตรงหัวรายงาน' : 'ไม่มีแถวข้อมูล');
@@ -1571,7 +1602,7 @@
         }
         if (x.kind !== 'INHAND') x.period = batchPeriod(x);
         x.impact = batchImpact(x); x.status = 'ready';
-      } catch (e) { x.status = 'error'; x.err = e.message; x.include = false; }
+      } catch (e) { if (x.ledger) ledgerErr(e, x.ledger); x.status = 'error'; x.err = e.message; x.errHtml = e.html || ''; x.include = false; }
       x.wb = null; if (x.state) { x.state.wb = null; }
       if (ep !== BT.epoch) return;
     }
@@ -1612,7 +1643,7 @@
       const imp = IMPACT_TH[x.impact] || ['r', ''];
       const head = '<div class="row" style="gap:8px;align-items:center"><label class="row" style="gap:6px"><input type="checkbox" class="btInc" data-i="' + i + '"' + (x.include ? ' checked' : '') + (x.status !== 'ready' || BT.done ? ' disabled' : '') + '>' +
         '<b>' + esc(BATCH_KIND_TH[x.kind] || 'ไม่รู้จักชนิด') + '</b></label><span class="small muted">' + esc(x.name) + '</span></div>';
-      if (x.status === 'error') return '<div class="bt-item bt-err">' + head + '<p class="note r" style="margin:6px 0 0">' + esc(x.err) + '</p></div>';
+      if (x.status === 'error') return '<div class="bt-item bt-err">' + head + '<div class="note r" style="margin:6px 0 0">' + (x.errHtml || esc(x.err)) + '</div></div>';
       const tags = batchTags(x).map((t) => '<span class="pill ' + t[0] + '">' + esc(t[1]) + '</span>').join(' ');
       return '<div class="bt-item bt-' + x.impact + '">' + head +
         '<div class="small" style="margin:4px 0">' + (x.period.from ? 'ช่วงวันที่ ' + esc(thLong(x.period.from)) + ' – ' + esc(thLong(x.period.to)) : 'ไม่ระบุช่วงวันที่ (ข้อมูล ณ วันที่ส่งออก)') + ' ' + tags + '</div>' +
@@ -1685,7 +1716,7 @@
             (r.review_auto_resolved ? ' · จับคู่แถวค้างให้แล้ว ' + num(r.review_auto_resolved) : '') + (r.calc && r.calc.error ? '<br>คำนวณค่าหมายไม่สำเร็จ: ' + esc(r.calc.error) : '') + importOutcomeHtml(x.kind,r) };
         }
         if (!x.result.ok) stop = 'คำนวณค่าหมายไม่สำเร็จ';
-      } catch (e) { x.result = { ok: false, html: 'ไม่สำเร็จ: ' + esc(e.message) }; stop = e.message; }
+      } catch (e) { if (x.ledger) ledgerErr(e, x.ledger); x.result = { ok: false, html: 'ไม่สำเร็จ: ' + (e.html || esc(e.message)) }; stop = e.message; }
     }
     BT.done = true; BT.busy = false;
     try { IM.meta = await api('import_templates'); paintKinds(); } catch (e2) { /* แสดงครั้งหน้า */ }

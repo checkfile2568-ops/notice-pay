@@ -810,3 +810,7 @@ th.onm,td.onm{white-space:nowrap;word-break:normal;overflow-wrap:normal}
   .sp-note{margin-top:5mm;font-size:9.5pt;line-height:1.45;color:#2F4D3D}.sp-note b{font-size:10pt;color:#1D3A2C}.sp-note ol{margin:0;padding-left:5mm}.sp-note li{font-size:9.5pt}
   .sp-foot{margin-top:auto;padding-top:4mm;text-align:center;font-size:9pt;line-height:1.4;color:#7C9487}.sp-foot small{display:block;font-size:8pt;color:#A3B5AA}
 }
+
+/* 0.7.62 รายการซ้ำในไฟล์: เลขแถว Excel + เลขคดี */
+.dup-pair{margin-top:8px;padding:8px 10px;border-radius:12px;background:#fff;color:var(--ink);line-height:1.55;overflow-wrap:anywhere}
+.dup-pair b{color:var(--red)}.dup-how{margin-top:8px;line-height:1.55;color:var(--ink)}

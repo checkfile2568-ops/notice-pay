@@ -8,5 +8,5 @@ window.NP_CONFIG = {
   SEAL_URL: 'court-seal.webp',
   REPORT_CREDIT: 'นายชนินทร์ โพธิ์ศรี',
   AREA_MAP_URL: 'https://checkfile2568-ops.github.io/MapLibre/view.html',
-  VERSION: '0.7.61'
+  VERSION: '0.7.62'
 };
